@@ -1,0 +1,106 @@
+{
+  "schema": "swebench-pro-v2-real-subset/v1",
+  "source_repo": "https://github.com/scaleapi/SWE-bench_Pro-os",
+  "total_v2_tasks": 642,
+  "subset_size": 12,
+  "hard51_count": 6,
+  "repos_covered": 11,
+  "tasks": [
+    {
+      "instance_id": "instance_NodeBB__NodeBB-8168c6c40707478f71b8af60300830fe554c778c-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e",
+      "repo": "NodeBB__NodeBB",
+      "is_hard51": true,
+      "docker_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_NodeBB__NodeBB-8168c6c40707478f71b8af60300830fe554c778c-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e",
+      "instruction_sha256": "52de1203b5077923",
+      "instruction_chars": 5471
+    },
+    {
+      "instance_id": "instance_ansible__ansible-40ade1f84b8bb10a63576b0ac320c13f57c87d34-v6382ea168a93d80a64aab1fbd8c4f02dc5ada5bf",
+      "repo": "ansible__ansible",
+      "is_hard51": true,
+      "docker_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_ansible__ansible-40ade1f84b8bb10a63576b0ac320c13f57c87d34-v6382ea168a93d80a64aab1fbd8c4f02dc5ada5bf",
+      "instruction_sha256": "b29415050a1a0779",
+      "instruction_chars": 23642
+    },
+    {
+      "instance_id": "instance_element-hq__element-web-5dfde12c1c1c0b6e48f17e3405468593e39d9492-vnan",
+      "repo": "element",
+      "is_hard51": true,
+      "docker_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_element-hq__element-web-5dfde12c1c1c0b6e48f17e3405468593e39d9492-vnan",
+      "instruction_sha256": "fc3412996cd956cb",
+      "instruction_chars": 4451
+    },
+    {
+      "instance_id": "instance_flipt-io__flipt-2ca5dfb3513e4e786d2b037075617cccc286d5c3",
+      "repo": "flipt",
+      "is_hard51": true,
+      "docker_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_flipt-io__flipt-2ca5dfb3513e4e786d2b037075617cccc286d5c3",
+      "instruction_sha256": "bb81e79521bc3cbd",
+      "instruction_chars": 7198
+    },
+    {
+      "instance_id": "instance_future-architect__vuls-5af1a227339e46c7abf3f2815e4c636a0c01098e",
+      "repo": "future",
+      "is_hard51": true,
+      "docker_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_future-architect__vuls-5af1a227339e46c7abf3f2815e4c636a0c01098e",
+      "instruction_sha256": "af6603b670df6eed",
+      "instruction_chars": 6236
+    },
+    {
+      "instance_id": "instance_gravitational__teleport-1316e6728a3ee2fc124e2ea0cc6a02044c87a144-v626ec2a48416b10a88641359a169d99e935ff037",
+      "repo": "gravitational__teleport",
+      "is_hard51": true,
+      "docker_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_gravitational__teleport-1316e6728a3ee2fc124e2ea0cc6a02044c87a144-v626ec2a48416b10a88641359a169d99e935ff037",
+      "instruction_sha256": "dff482a373984c9b",
+      "instruction_chars": 6218
+    },
+    {
+      "instance_id": "instance_internetarchive__openlibrary-00bec1e7c8f3272c469a58e1377df03f955ed478-v13642507b4fc1f8d234172bf8129942da2c2ca26",
+      "repo": "internetarchive__openlibrary",
+      "is_hard51": false,
+      "docker_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_internetarchive__openlibrary-00bec1e7c8f3272c469a58e1377df03f955ed478-v13642507b4fc1f8d234172bf8129942da2c2ca26",
+      "instruction_sha256": "1107240051f4c982",
+      "instruction_chars": 4230
+    },
+    {
+      "instance_id": "instance_navidrome__navidrome-0130c6dc13438b48cf0fdfab08a89e357b5517c9",
+      "repo": "navidrome__navidrome",
+      "is_hard51": false,
+      "docker_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_navidrome__navidrome-0130c6dc13438b48cf0fdfab08a89e357b5517c9",
+      "instruction_sha256": "882f85669fbe942f",
+      "instruction_chars": 3886
+    },
+    {
+      "instance_id": "instance_protonmail__webclients-01b519cd49e6a24d9a05d2eb97f54e420740072e",
+      "repo": "protonmail__webclients",
+      "is_hard51": false,
+      "docker_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_protonmail__webclients-01b519cd49e6a24d9a05d2eb97f54e420740072e",
+      "instruction_sha256": "fe9821241ee01836",
+      "instruction_chars": 3719
+    },
+    {
+      "instance_id": "instance_qutebrowser__qutebrowser-01d1d1494411380d97cac14614a829d3a69cecaf-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser__qutebrowser",
+      "is_hard51": false,
+      "docker_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_qutebrowser__qutebrowser-01d1d1494411380d97cac14614a829d3a69cecaf-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "instruction_sha256": "08893d0583dcc54f",
+      "instruction_chars": 2705
+    },
+    {
+      "instance_id": "instance_tutao__tutanota-51818218c6ae33de00cbea3a4d30daac8c34142e-vc4e41fd0029957297843cb9dec4a25c7c756f029",
+      "repo": "tutao__tutanota",
+      "is_hard51": false,
+      "docker_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_tutao__tutanota-51818218c6ae33de00cbea3a4d30daac8c34142e-vc4e41fd0029957297843cb9dec4a25c7c756f029",
+      "instruction_sha256": "d6768968d0f7c1bd",
+      "instruction_chars": 6609
+    },
+    {
+      "instance_id": "instance_NodeBB__NodeBB-00c70ce7b0541cfc94afe567921d7668cdc8f4ac-vnan",
+      "repo": "NodeBB__NodeBB",
+      "is_hard51": false,
+      "docker_image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_NodeBB__NodeBB-00c70ce7b0541cfc94afe567921d7668cdc8f4ac-vnan",
+      "instruction_sha256": "91e4fc43a1fef550",
+      "instruction_chars": 3620
+    }
+  ]
+}

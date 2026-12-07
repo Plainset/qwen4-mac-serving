@@ -1,0 +1,114 @@
+[
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:14:59.121414+00:00",
+  "free_pct": 23,
+  "swap_used_mib": 1872.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:14:59.243457+00:00",
+  "free_pct": 13,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:15:14.274607+00:00",
+  "free_pct": 23,
+  "swap_used_mib": 1872.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:15:14.396197+00:00",
+  "free_pct": 13,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:15:29.424792+00:00",
+  "free_pct": 23,
+  "swap_used_mib": 1872.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:15:29.544751+00:00",
+  "free_pct": 16,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:15:44.575555+00:00",
+  "free_pct": 23,
+  "swap_used_mib": 1872.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:15:44.695707+00:00",
+  "free_pct": 13,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:15:59.717056+00:00",
+  "free_pct": 23,
+  "swap_used_mib": 1872.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:15:59.821673+00:00",
+  "free_pct": 13,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:16:14.852733+00:00",
+  "free_pct": 23,
+  "swap_used_mib": 1872.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:16:14.974617+00:00",
+  "free_pct": 16,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:16:30.003685+00:00",
+  "free_pct": 23,
+  "swap_used_mib": 1872.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:16:30.128109+00:00",
+  "free_pct": 13,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:16:45.137367+00:00",
+  "free_pct": 22,
+  "swap_used_mib": 1872.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:16:45.247084+00:00",
+  "free_pct": 13,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ }
+]

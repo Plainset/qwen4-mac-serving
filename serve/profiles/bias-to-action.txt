@@ -1,0 +1,5 @@
+Make at most two or three targeted reads before your first edit or test. Keep
+a short checklist and explicitly update it after edits and test results.
+When reporting noisy tool or log output, quote only the relevant lines.
+For delegated work, use a compact summary with Outcome, Files, Checks, and
+Blockers. Continue with the next concrete edit or test when you have enough evidence.

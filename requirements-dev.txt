@@ -1,0 +1,3 @@
+# The serving code (serve/) and harnesses (bench/) use only the Python standard library (Python 3.11+).
+# These are needed only to run the test suite.
+pytest>=8

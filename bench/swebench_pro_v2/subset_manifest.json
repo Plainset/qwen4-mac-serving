@@ -1,0 +1,243 @@
+{
+  "manifest_sha256": "e43b20a380e5ed9d468543003c731f5f2ba896ff8688e1a800d67ac718f51f1e",
+  "schema_version": 1,
+  "seed": 20261206,
+  "source": {
+    "commit": "66f92766bba642462d4bbe5479e83f91f9211862",
+    "hard51_ids_sha256": "6e35e84708a26443e1746ae928940555a3188654c90f3a2eb691f4f699482bd1",
+    "release": "v2.0.0",
+    "repository": "scaleapi/SWE-bench_Pro-os",
+    "upstream_checksums_sha256": "9d84f8507c89241d42d8b3ef911600a1ec75dbbb32687ce9b45b93318502c0bd"
+  },
+  "target_size": 12,
+  "tasks": [
+    {
+      "file_sha256": {
+        "environment/Dockerfile": "ca3b25d4e7df4c64c866fe27afa2b2e0667724bdb19b41963ae247d62bdb94bf",
+        "instruction.md": "bb81e79521bc3cbd9271c6db7e2c8cb4617336a0193103e438f52503d2d18021",
+        "solution/gold_patch.diff": "9d590c6a2c8f9464de1217be777237e81b4522c28085e243ea2df9b7a403b364",
+        "solution/solve.sh": "6d7497394937410135791cc64ba2f32ad48a94daf6308f0f4c64c74d24c50f97",
+        "task.toml": "a4db2493655a30e52bd2e231d8662a4788c24c0f9b854d6a5a81024a7bad5ac5",
+        "tests/config.json": "43af9795e62d16a6587613ed7be7d01bebf119978ddeba52d7941feabe098570",
+        "tests/parser.py": "fedec88f7bb3094f8c694a517fc4894d26cc508a5e932fd2099a0355dbcbd81a",
+        "tests/run_script.sh": "0245e18826207129d646c5a657f22d111cb6029c7613c84ac9729a383d90768d",
+        "tests/test.sh": "b6f26eecd87c1696a3702ee115d31f9d42f4704cf2116419cd879f66b60976d0",
+        "tests/test_patch.patch": "27d61c9dc9162440d4efc4e91064c0b65928de8e895439dd141e596530a1b130"
+      },
+      "hard51": true,
+      "image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_flipt-io__flipt-2ca5dfb3513e4e786d2b037075617cccc286d5c3",
+      "instance_id": "instance_flipt-io__flipt-2ca5dfb3513e4e786d2b037075617cccc286d5c3",
+      "language": "Go",
+      "repository": "flipt-io/flipt"
+    },
+    {
+      "file_sha256": {
+        "environment/Dockerfile": "e994e0b41d70a5096a64d61c2ee89dabefe2daed21cf52cb27e55fb32ac5d98b",
+        "instruction.md": "e3abec6066ea049d56ef2a2859fc1a4ef877cfb6b74d8c1e629029ed635b773c",
+        "solution/gold_patch.diff": "5602746e00bd5278866b70c7646cbf88a98d28bed5f7de0eadcb2bee90d601d9",
+        "solution/solve.sh": "6d7497394937410135791cc64ba2f32ad48a94daf6308f0f4c64c74d24c50f97",
+        "task.toml": "ee2c4dc37624fa817f1b2c9c1cbb43214d3bba7a8027230e850725bdc52a3fa7",
+        "tests/config.json": "98b3e2f7066648755ff713d707a1458fc36e32f546db49d2803b1b023a14cecd",
+        "tests/parser.py": "ed9fdce7768825057db4726a21a7545863df541ec25e64e0cd6c566097534142",
+        "tests/run_script.sh": "11d00d8f7dbe86bbccbcae84466db6da990fa22a3ad76a65387817dddfdfed50",
+        "tests/test.sh": "b6f26eecd87c1696a3702ee115d31f9d42f4704cf2116419cd879f66b60976d0",
+        "tests/test_patch.patch": "9d694a598f2b6d38e122b1c8228a1fc1c1af584c7248caa580f8ed3f2abf809d"
+      },
+      "hard51": false,
+      "image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_protonmail__webclients-6e1873b06df6529a469599aa1d69d3b18f7d9d37",
+      "instance_id": "instance_protonmail__webclients-6e1873b06df6529a469599aa1d69d3b18f7d9d37",
+      "language": "TypeScript",
+      "repository": "protonmail/webclients"
+    },
+    {
+      "file_sha256": {
+        "environment/Dockerfile": "7d669618912bd19efa58ff3030889fd26c40d9d2944ff402c806f8782ec2c666",
+        "instruction.md": "e8538e435727e8f24bed64ba8ae84878fe6c876509d5176568c057777a8950b6",
+        "solution/gold_patch.diff": "660d2fc687a0693669792cd13744e724f1ba61713fe0ca434115c841de40dd3b",
+        "solution/solve.sh": "6d7497394937410135791cc64ba2f32ad48a94daf6308f0f4c64c74d24c50f97",
+        "task.toml": "55393fa8edc09c1a4ed7b7db00bfae191e56d89ddab430f0212578be206a7d80",
+        "tests/config.json": "528b2fb7ca398af81da6acb3374bc2a1239d9a758f56d06af569658183f38d64",
+        "tests/parser.py": "5ea7efbbcec4ef823ad414bfcfffaf1fa7d0f3ab8e748ea465c03bc839b3721b",
+        "tests/run_script.sh": "6266fd04d263adc7fe7356680ccc934e5a1d9668898e553c54671104487dc0f8",
+        "tests/test.sh": "b6f26eecd87c1696a3702ee115d31f9d42f4704cf2116419cd879f66b60976d0",
+        "tests/test_patch.patch": "f494dd235876d3bde1ddf50a5a397f6b6c74cb83424a9270fe11b9ded9dbe327"
+      },
+      "hard51": true,
+      "image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_ansible__ansible-d62496fe416623e88b90139dc7917080cb04ce70-v0f01c69f1e2528b935359cfe578530722bca2c59",
+      "instance_id": "instance_ansible__ansible-d62496fe416623e88b90139dc7917080cb04ce70-v0f01c69f1e2528b935359cfe578530722bca2c59",
+      "language": "Python",
+      "repository": "ansible/ansible"
+    },
+    {
+      "file_sha256": {
+        "environment/Dockerfile": "e44ad7fa9f3b43258c45dfa01198963717c61c844b2fee51e6a7adaf4cd33d4c",
+        "instruction.md": "15add40176459e689747122a16f0e92665aec1e0366647db900e9317609006b1",
+        "solution/gold_patch.diff": "b53a346f22f25709b7634d023ce091f3fdda4870569042ea3851477d170bfe35",
+        "solution/solve.sh": "6d7497394937410135791cc64ba2f32ad48a94daf6308f0f4c64c74d24c50f97",
+        "task.toml": "4d01ee08202bf113711c3c5a8b3ab84e6eb0096f6086939170d466dce4af3f40",
+        "tests/config.json": "f41fcaf8198ea8f967c0745ae15ef327fac469b39a9b50b816a0d9dee39cf06f",
+        "tests/parser.py": "e09474a2ca90f0e5a550e2787cee73c4380337995f19cf7c90e4d229e4a93c07",
+        "tests/run_script.sh": "6c95c4aa22d67702d602a68de829512b32a18199564418dc728d31d47990e303",
+        "tests/test.sh": "b6f26eecd87c1696a3702ee115d31f9d42f4704cf2116419cd879f66b60976d0",
+        "tests/test_patch.patch": "e1eeb4f9ca909369b62d183af560cca33d128292f61f397c41fedd63d7035a8d"
+      },
+      "hard51": false,
+      "image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_NodeBB__NodeBB-0f788b8eaa4bba3c142d171fd941d015c53b65fc-v0ec6d6c2baf3cb4797482ce4829bc25cd5716649",
+      "instance_id": "instance_NodeBB__NodeBB-0f788b8eaa4bba3c142d171fd941d015c53b65fc-v0ec6d6c2baf3cb4797482ce4829bc25cd5716649",
+      "language": "JavaScript",
+      "repository": "nodebb/nodebb"
+    },
+    {
+      "file_sha256": {
+        "environment/Dockerfile": "20a3fcf0ce42b328f70cdd87fce71ec4c975fe05b911a94cbb44aa9c7d685cd6",
+        "instruction.md": "ee9ae5cb0ceb125bc9ff635c1ae90cc8b7933903f0fa8b1e7fdf073e83855d18",
+        "solution/gold_patch.diff": "0b694e16185371ff0ca1aa750e0caafa71f5e1ef13e1331a2b7571c94aab5115",
+        "solution/solve.sh": "6d7497394937410135791cc64ba2f32ad48a94daf6308f0f4c64c74d24c50f97",
+        "task.toml": "35087aa878dad175a19de745d53aab2972f11acf558750e369208d0e646e4a0a",
+        "tests/config.json": "43af7cc7571e7e83d8255f28353407fe4050d1c6e1781c4553a64933e15ab70f",
+        "tests/parser.py": "53aff51506358c3895f23046a9e1e374fff838d4110b4355e6dea257efe54db2",
+        "tests/run_script.sh": "8fa955298afd7223f9d1f7196c614de668ce66e77799fe2ec6d6f43d41082246",
+        "tests/test.sh": "b6f26eecd87c1696a3702ee115d31f9d42f4704cf2116419cd879f66b60976d0",
+        "tests/test_patch.patch": "c903a9892014bb33aef6663c06f017fbc053cc05101d3f8b4e824dcadc3c1140"
+      },
+      "hard51": true,
+      "image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_element-hq__element-web-ecfd1736e5dd9808e87911fc264e6c816653e1a9-vnan",
+      "instance_id": "instance_element-hq__element-web-ecfd1736e5dd9808e87911fc264e6c816653e1a9-vnan",
+      "language": "TypeScript",
+      "repository": "element-hq/element-web"
+    },
+    {
+      "file_sha256": {
+        "environment/Dockerfile": "3c52bb0accb34c8b025f708f0ae9e9fb73ba45da32f1d5310095799b7a9e18f8",
+        "instruction.md": "2502a3bd4ddc33e6711833d97f431b99639053ed9af129accd4127c5c04abefd",
+        "solution/gold_patch.diff": "59660217481a4479ba1bf270d4c0a1b2a194ebc60511666348a8370f7c6d9fcf",
+        "solution/solve.sh": "6d7497394937410135791cc64ba2f32ad48a94daf6308f0f4c64c74d24c50f97",
+        "task.toml": "22445fd613b742f4bfc6fa05395bdd0e149679f8226a76524362ce04e2a6aa44",
+        "tests/config.json": "fbaea9639e2e076a21106a6314ec6afb4e759b6d47bf01288b5217ca66ca1aeb",
+        "tests/parser.py": "9cb49e0e575238b4bb1e6280a26b1329019c8dc9e263be67270afb47ee03104f",
+        "tests/run_script.sh": "5cd48f939f0e0081088a09360dd39b4e1b7c0ad4f065ffb0e295cdd2dc3e23d8",
+        "tests/test.sh": "b6f26eecd87c1696a3702ee115d31f9d42f4704cf2116419cd879f66b60976d0",
+        "tests/test_patch.patch": "55a7396df2b601c7a2abdb40c3065d6b1f03f118619bd59ca03f7891ec24feb0"
+      },
+      "hard51": false,
+      "image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_qutebrowser__qutebrowser-1943fa072ec3df5a87e18a23b0916f134c131016-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24",
+      "instance_id": "instance_qutebrowser__qutebrowser-1943fa072ec3df5a87e18a23b0916f134c131016-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24",
+      "language": "Python",
+      "repository": "qutebrowser/qutebrowser"
+    },
+    {
+      "file_sha256": {
+        "environment/Dockerfile": "7c5d559ff5a9d8f018865269b947fecf0b601c2be367c5ed131ae6f2235db56f",
+        "instruction.md": "03b3d1228c0d0dcd1c7e2c7a4f94118352dcc75bf705749afd201c5e392783ff",
+        "solution/gold_patch.diff": "3a34f137478ccac1cf5ae5ef10d13284c233b811a08dd30a903d9056d2ee712c",
+        "solution/solve.sh": "6d7497394937410135791cc64ba2f32ad48a94daf6308f0f4c64c74d24c50f97",
+        "task.toml": "03dcacaa4f4385af0251c1986125eac6e31b41efbe64c9546fcc5ef9cb90951c",
+        "tests/config.json": "5ba59da944550185d694eb226e7767a0a40054120c695e81867df3787cbdb0a8",
+        "tests/parser.py": "b1c0279417bc528109d5022e6ac4e0ba27899b09dfc7500e020be0754ee21039",
+        "tests/run_script.sh": "517e804600737e726b3bbc10d521c1e4e5557968b8363afb0b4ce7f2dcff5e49",
+        "tests/test.sh": "b6f26eecd87c1696a3702ee115d31f9d42f4704cf2116419cd879f66b60976d0",
+        "tests/test_patch.patch": "798799ab0a6eaf8233c09f494eb2b7029fea410752db1552769fead678315bdc"
+      },
+      "hard51": true,
+      "image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_navidrome__navidrome-69e0a266f48bae24a11312e9efbe495a337e4c84",
+      "instance_id": "instance_navidrome__navidrome-69e0a266f48bae24a11312e9efbe495a337e4c84",
+      "language": "Go",
+      "repository": "navidrome/navidrome"
+    },
+    {
+      "file_sha256": {
+        "environment/Dockerfile": "5ed58511a2ecff969a6299d2afcb15081d5246a4f00431f72606aff3f74e9d76",
+        "instruction.md": "6ea389bfadeadc627d1f48ffe9cec50ea54a12fd894f885ffee32661d870413a",
+        "solution/gold_patch.diff": "36f1730bfd9e4eebc1eccbdf52168478e2036780c84c53e50ab81d7d56c1bd36",
+        "solution/solve.sh": "6d7497394937410135791cc64ba2f32ad48a94daf6308f0f4c64c74d24c50f97",
+        "task.toml": "d69099735e352c383642e28b14d90be00f183534b9ef676dd8725eb949b2738c",
+        "tests/config.json": "d5a2810a73ee146f4382e79f5810f6dac10d71c6e70a36d9bb049b07c85acaf7",
+        "tests/parser.py": "bfd3ba2ec189b525d683cfaedf80ac597395a956a3413ef1369ae49a7e830fc5",
+        "tests/run_script.sh": "bbbeb30552de02c627f0aec2528c36f16fa2019d9ddd7f3ee78b987698f0c164",
+        "tests/test.sh": "b6f26eecd87c1696a3702ee115d31f9d42f4704cf2116419cd879f66b60976d0",
+        "tests/test_patch.patch": "350fc1ddea34f5238320d3baef0999a4f1914e2880381cbe47f429d31c7e4be3"
+      },
+      "hard51": false,
+      "image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_future-architect__vuls-ad2edbb8448e2c41a097f1c0b52696c0f6c5924d",
+      "instance_id": "instance_future-architect__vuls-ad2edbb8448e2c41a097f1c0b52696c0f6c5924d",
+      "language": "Go",
+      "repository": "future-architect/vuls"
+    },
+    {
+      "file_sha256": {
+        "environment/Dockerfile": "2c11ff0e5a8a6619fc6c1f620448600e0656294a13944186bf881a36373c856b",
+        "instruction.md": "e194da19b6c4ec3a1c7937afb01e98b659206096f4e2c014de8640576df323d9",
+        "solution/gold_patch.diff": "64a3615492ef1e0e808572cb4bc82e577bbd0eef2067beabf67b1d1d70dea444",
+        "solution/solve.sh": "6d7497394937410135791cc64ba2f32ad48a94daf6308f0f4c64c74d24c50f97",
+        "task.toml": "a800b6a817091b9363358055b175e915d8220f482a52ad5ca68e5fd607cf091e",
+        "tests/config.json": "0aa4fe998a5b10d426e288beba8abc1b1221d18a5adae4deee44665274be7e84",
+        "tests/parser.py": "ea3fa4eb00a0c620abebdc04ecf45e03041d68752abeee7f88b5373d519fde89",
+        "tests/run_script.sh": "06b023990a3434cb6922319a6eb7eb012f9318e1a916135ea9c2740452d1c315",
+        "tests/test.sh": "b6f26eecd87c1696a3702ee115d31f9d42f4704cf2116419cd879f66b60976d0",
+        "tests/test_patch.patch": "0cd372e3f0b75f0308b92b3b3822c56e1ad9f4196d868dec53b3d093d0da7133"
+      },
+      "hard51": true,
+      "image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_tutao__tutanota-f373ac3808deefce8183dad8d16729839cc330c1-v2939aa9f4356f0dc9f523ee5ce19d09e08ab979b",
+      "instance_id": "instance_tutao__tutanota-f373ac3808deefce8183dad8d16729839cc330c1-v2939aa9f4356f0dc9f523ee5ce19d09e08ab979b",
+      "language": "TypeScript",
+      "repository": "tutao/tutanota"
+    },
+    {
+      "file_sha256": {
+        "environment/Dockerfile": "5704a4914a4a0929becc538c0b8f0dbfe2e5b3e7c15d8c18f46c49a245be0b26",
+        "instruction.md": "8afe8ef1dafa73a4a04efe71ba044589a7721ea4a8d7c37b502cf6ddd87fd911",
+        "solution/gold_patch.diff": "6ed4159d56067ce2a890d7ac4b64145650d244d0babafa0157d871ec2ca2a4b5",
+        "solution/solve.sh": "6d7497394937410135791cc64ba2f32ad48a94daf6308f0f4c64c74d24c50f97",
+        "task.toml": "76f302ed6a91de75f7ef1c1fffa4983380f86220e37fb399dbdf94171ce47895",
+        "tests/config.json": "b7c8d5f8057afd60d44d5a3984b3179c2b09933186495431227979a0cf19d434",
+        "tests/parser.py": "cabba9daa9156e6bda3a0252dc73ef0f15b681693af90dd9f911961df43a190d",
+        "tests/run_script.sh": "f4dbd34292dd12502397a0ac8a4e41b01be3f29198b0f7cf8521706922883602",
+        "tests/test.sh": "b6f26eecd87c1696a3702ee115d31f9d42f4704cf2116419cd879f66b60976d0",
+        "tests/test_patch.patch": "b0d12576121457f104abee0f4ee24da502f5a9e90689e2c522773b74e35b49c6"
+      },
+      "hard51": false,
+      "image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_internetarchive__openlibrary-c12943be1db80cf1114bc267ddf4f9933aca9b28-v2c55207218fb8a0138425cbf7d9675272e240b90",
+      "instance_id": "instance_internetarchive__openlibrary-c12943be1db80cf1114bc267ddf4f9933aca9b28-v2c55207218fb8a0138425cbf7d9675272e240b90",
+      "language": "Python",
+      "repository": "internetarchive/openlibrary"
+    },
+    {
+      "file_sha256": {
+        "environment/Dockerfile": "9c4e44d307e1cf7b69a2ef9f662759595e31aefe68a3cf70533650660465f9bd",
+        "instruction.md": "e2e7333bab00e99557d44ea12fadd22f81b9e98dbdbcee1539946cb58013a1fe",
+        "solution/gold_patch.diff": "3e337d4b855891f3d0ed99b8edd859bfd8cc139d4575a4f5cc8591874e3b0cee",
+        "solution/solve.sh": "6d7497394937410135791cc64ba2f32ad48a94daf6308f0f4c64c74d24c50f97",
+        "task.toml": "c6ca31ae4d0722dfbcb5b56bd148fa65f7a3069c2fdeecbf94f6d6d641b1ce40",
+        "tests/config.json": "2b244c6a30a3a8262450ae935084ec2c393749e832937aa7087c3caebf5b730b",
+        "tests/parser.py": "264b094594a765a5dd6812a45154203110e3032c7de4704c993b09b2b4418534",
+        "tests/run_script.sh": "bf4ed3a70ddd3c05e31ad83cda87dff72103b1ae8f10c5500dadc129c9031ffe",
+        "tests/test.sh": "b6f26eecd87c1696a3702ee115d31f9d42f4704cf2116419cd879f66b60976d0",
+        "tests/test_patch.patch": "322d8ec4da18da241143249088e493272b28d5a5a817d836a76b120670d78d0c"
+      },
+      "hard51": true,
+      "image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_gravitational__teleport-65438e6e44b6ce51458d09b7bb028a2797cfb0ea-vce94f93ad1030e3136852817f2423c1b3ac37bc4",
+      "instance_id": "instance_gravitational__teleport-65438e6e44b6ce51458d09b7bb028a2797cfb0ea-vce94f93ad1030e3136852817f2423c1b3ac37bc4",
+      "language": "Go",
+      "repository": "gravitational/teleport"
+    },
+    {
+      "file_sha256": {
+        "environment/Dockerfile": "8bb70c34a85921d6ce99a9b72ff1b6e6e193768e417ed92f07f5e16ab037fa68",
+        "instruction.md": "7561bba4c3ef1f25a6c2ba3f2d1bffdc3e0d18e30758a414950745274534876b",
+        "solution/gold_patch.diff": "6f1c9fabe26d4cab8abcbd7a7decd0ad3b0b6f71e3631eda3dd867658eeceb2a",
+        "solution/solve.sh": "6d7497394937410135791cc64ba2f32ad48a94daf6308f0f4c64c74d24c50f97",
+        "task.toml": "ed782f553ac9fe634ffa2d56a73f449d39cc3f0668beae07d4d7924fb903e562",
+        "tests/config.json": "ebc3cc637351d5431365af4e84d75b2dfbbdadd65c2a91d5639c21f9627bb099",
+        "tests/parser.py": "55c2418512e1f11fac1893043e2a588d6c0809071c373b989a6c3d86906cbd97",
+        "tests/run_script.sh": "f7ae8ff66fd6a77a26a909b2812c84cfb5bfc3b369effc1e8bb683e7dfc56a47",
+        "tests/test.sh": "b6f26eecd87c1696a3702ee115d31f9d42f4704cf2116419cd879f66b60976d0",
+        "tests/test_patch.patch": "a2276e11167912df23ec1a692ff954699ffa6bdd79a31b553093e9214a64559a"
+      },
+      "hard51": false,
+      "image": "ghcr.io/scaleapi/swe-bench_pro-v2:instance_NodeBB__NodeBB-0e07f3c9bace416cbab078a30eae972868c0a8a3-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e",
+      "instance_id": "instance_NodeBB__NodeBB-0e07f3c9bace416cbab078a30eae972868c0a8a3-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e",
+      "language": "JavaScript",
+      "repository": "nodebb/nodebb"
+    }
+  ]
+}

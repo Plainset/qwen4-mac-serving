@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local configuration and secrets (never commit API keys)
+.env
+*.key
+splash_api_key
+
+# Benchmark output written by the harnesses
+out/
+*.log
+*.jsonl
+!bench/**/*.jsonl
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

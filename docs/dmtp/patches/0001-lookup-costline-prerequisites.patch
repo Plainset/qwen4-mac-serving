@@ -1,0 +1,939 @@
+diff --git a/runtime/metal/abi/Sampling.h b/runtime/metal/abi/Sampling.h
+index 46faa10..585214c 100644
+--- a/runtime/metal/abi/Sampling.h
++++ b/runtime/metal/abi/Sampling.h
+@@ -213,6 +213,10 @@ static_assert(sizeof(SelectorBatchParams) == 28 + 4 * SPLASH_MAXIMUM_BATCH_WIDTH
+ // the proposals at each position with one child, 0.785 with two and 0.841
+ // with four.
+ #define SPLASH_TREE_CHILDREN 4u
++// Maximum parallel host lookup branches per lane (branch 0 is the primary
++// stock chain; branches 1..3 are optional secondary occurrences from
++// LookupIndex::matches()).
++#define SPLASH_TREE_LOOKUP_BRANCHES 4u
+ 
+ // The tree each lane grows (draft_select_tree), up to a verify block's rows
+ // from row l * SPLASH_TARGET_VERIFY_ROWS of the selector's trees, its
+@@ -267,10 +271,20 @@ struct DraftTreeParams {
+   float intercept[SPLASH_MAXIMUM_BATCH_WIDTH][SPLASH_DRAFT_PROPOSAL_TOKENS];
+   float temperature[SPLASH_MAXIMUM_BATCH_WIDTH];
+   uint32_t noise[SPLASH_MAXIMUM_BATCH_WIDTH][2];
++  // Stride in chains per lane in chain_tokens/chain_rates (1 for stock single
++  // chain, SPLASH_TREE_LOOKUP_BRANCHES when any lane supplies extra_chain).
++  uint32_t chain_stride;
++  uint32_t extra_chain[SPLASH_MAXIMUM_BATCH_WIDTH][SPLASH_TREE_LOOKUP_BRANCHES - 1];
++  // Optional depth-1 neural bridge trigger token per extra branch (SPLASH_NO_TOKEN
++  // for a normal anchor-0 lookup branch; otherwise fires when a depth-1 neural row
++  // selects this token, hanging active_chain[1..] off that neural row).
++  uint32_t branch_trigger[SPLASH_MAXIMUM_BATCH_WIDTH][SPLASH_TREE_LOOKUP_BRANCHES - 1];
+ };
+ 
+ static_assert(sizeof(DraftTreeParams) ==
+-                  8 + 4 * SPLASH_STOP_TOKENS + (32 + 4 * SPLASH_DRAFT_PROPOSAL_TOKENS) * SPLASH_MAXIMUM_BATCH_WIDTH,
++                  12 + 4 * SPLASH_STOP_TOKENS +
++                      (32 + 4 * SPLASH_DRAFT_PROPOSAL_TOKENS + 8 * (SPLASH_TREE_LOOKUP_BRANCHES - 1)) *
++                          SPLASH_MAXIMUM_BATCH_WIDTH,
+               "Draft tree parameters are the same size on both sides");
+ 
+ // The rows of a decode cycle (draft_verify_rows): the `rows` rows of its
+diff --git a/runtime/metal/kernels/decode/sampling.metal b/runtime/metal/kernels/decode/sampling.metal
+index f04876c..36cab2c 100644
+--- a/runtime/metal/kernels/decode/sampling.metal
++++ b/runtime/metal/kernels/decode/sampling.metal
+@@ -1365,9 +1365,10 @@ static_assert(kTreeRows <= 32, "a lane's rows fit its ancestors' masks");
+ // its proposal position (its depth less one) and its candidate's index.
+ constant constexpr uint kTreeChain = 1u << 31;
+ // A row, the anchor among them, pushes its draft children once, as a draft
+-// step makes it or joins it where a chain token made it, and one chain
+-// entry, so no more entries than these are ever pushed.
+-constant constexpr uint kTreeEntries = kTreeRows * (kTreeChildren + 1);
++// step makes it or joins it where a chain token made it, and up to
++// SPLASH_TREE_LOOKUP_BRANCHES chain entries, so no more entries than these are
++// ever pushed.
++constant constexpr uint kTreeEntries = kTreeRows * (kTreeChildren + SPLASH_TREE_LOOKUP_BRANCHES);
+ constant constexpr uchar kNoCandidate = 0xff;
+ // The token of a row's host chain child where it has none.
+ constant constexpr uint kNoChainToken = 0xffffffffu;
+@@ -1403,7 +1404,7 @@ struct TreeRows {
+   uint ancestors[kTreeRows];
+   ushort parent[kTreeRows];
+   ushort depth[kTreeRows];
+-  bool on_chain[kTreeRows];
++  uchar chain_mask[kTreeRows];
+   float q[kTreeRows];
+   float estimate[kTreeRows];
+   float cap[kTreeRows];
+@@ -1690,13 +1691,24 @@ kernel void draft_select_tree(
+   // step's work, and lane 0 alone writes the entries and a row's scalars,
+   // each write seen by the others past the simdgroup barrier after it.
+   if (simd_group == 0) {
+-    device const uint *chain =
+-        chain_tokens + ulong(lane) * SPLASH_TREE_CHAIN_TOKENS;
+-    device const float *rates = chain_rates + ulong(lane) *
+-                                                  SPLASH_TREE_CHAIN_TOKENS *
+-                                                  SPLASH_TREE_AGREEMENTS;
++    const uint chain_stride = params.chain_stride;
++    device const uint *chain_base =
++        chain_tokens + ulong(lane) * chain_stride * SPLASH_TREE_CHAIN_TOKENS;
++    device const float *rates_base =
++        chain_rates + ulong(lane) * chain_stride * SPLASH_TREE_CHAIN_TOKENS *
++                          SPLASH_TREE_AGREEMENTS;
++    device const uint *chain = chain_base;
++    device const float *rates = rates_base;
+     const uint children = params.children[lane];
+     const uint deepest = params.depth[lane], chained = params.chain[lane];
++    uint branch_len[SPLASH_TREE_LOOKUP_BRANCHES];
++    uint branch_trig[SPLASH_TREE_LOOKUP_BRANCHES];
++    branch_len[0] = chained;
++    branch_trig[0] = SPLASH_NO_TOKEN;
++    for (uint b = 1; b < SPLASH_TREE_LOOKUP_BRANCHES; ++b) {
++      branch_len[b] = chain_stride > b ? params.extra_chain[lane][b - 1] : 0u;
++      branch_trig[b] = chain_stride > b ? params.branch_trigger[lane][b - 1] : SPLASH_NO_TOKEN;
++    }
+     if (simd_lane == 0) {
+       entries.size = 0;
+       entries.open = 0;
+@@ -1705,7 +1717,7 @@ kernel void draft_select_tree(
+       rows.ancestors[0] = 1;
+       rows.parent[0] = SPLASH_TREE_ROOT;
+       rows.depth[0] = 0;
+-      rows.on_chain[0] = true;
++      rows.chain_mask[0] = uchar((1u << SPLASH_TREE_LOOKUP_BRANCHES) - 1u);
+       rows.q[0] = 1.0f;
+       rows.estimate[0] = 1.0f;
+       rows.cap[0] = 1.0f;
+@@ -1718,8 +1730,17 @@ kernel void draft_select_tree(
+           chained ? tree_chain_rate(lattice, chain, rates, 0) : 0.0f;
+       tree_expand(lattice, entries, rows, params, lane, children, 0, 0, 0, 1.0f,
+                   chained ? chain[0] : kNoChainToken, rate, simd_lane);
+-      if (chained && simd_lane == 0)
+-        tree_push(entries, rate, tree_info(true, 0, 0, 0));
++      if (simd_lane == 0) {
++        if (chained)
++          tree_push(entries, rate, tree_info(true, 0, 0, 0));
++        for (uint b = 1; b < SPLASH_TREE_LOOKUP_BRANCHES; ++b) {
++          if (branch_len[b] > 0 && branch_trig[b] == SPLASH_NO_TOKEN) {
++            device const uint *cb = chain_base + ulong(b) * SPLASH_TREE_CHAIN_TOKENS;
++            device const float *rb = rates_base + ulong(b) * SPLASH_TREE_CHAIN_TOKENS * SPLASH_TREE_AGREEMENTS;
++            tree_push(entries, tree_chain_rate(lattice, cb, rb, 0), tree_info(true, 0, 0, b));
++          }
++        }
++      }
+       simdgroup_barrier(mem_flags::mem_threadgroup);
+     }
+     // No more rows than the tokens a walk of the tree may retain.
+@@ -1737,8 +1758,12 @@ kernel void draft_select_tree(
+       const bool from_chain = (info & kTreeChain) != 0;
+       const uint parent = (info >> 16) & 0x7fffu;
+       const uint position = (info >> 8) & 0xffu, index = info & 0xffu;
++      const uint branch = from_chain ? index : 0u;
++      device const uint *active_chain = chain_base + ulong(branch) * SPLASH_TREE_CHAIN_TOKENS;
++      device const float *active_rates =
++          rates_base + ulong(branch) * SPLASH_TREE_CHAIN_TOKENS * SPLASH_TREE_AGREEMENTS;
+       const uint token =
+-          from_chain ? chain[position] : lattice.ids[position][index];
++          from_chain ? active_chain[position] : lattice.ids[position][index];
+       // A greedy lane takes no row of a stop token, which would add no token
+       // (DraftTreeParams).
+       const bool stop = stop_token(params.stop_tokens, token);
+@@ -1759,8 +1784,15 @@ kernel void draft_select_tree(
+           rows.ancestors[row] = rows.ancestors[parent] | (1u << row);
+           rows.parent[row] = ushort(parent);
+           rows.depth[row] = ushort(position + 1);
+-          rows.on_chain[row] = rows.on_chain[parent] && position < chained &&
+-                               token == chain[position];
++          uchar mask = 0;
++          for (uint b = 0; b < SPLASH_TREE_LOOKUP_BRANCHES; ++b) {
++            if ((rows.chain_mask[parent] & (1u << b)) && position < branch_len[b]) {
++              device const uint *cb = chain_base + ulong(b) * SPLASH_TREE_CHAIN_TOKENS;
++              if (token == cb[position])
++                mask |= uchar(1u << b);
++            }
++          }
++          rows.chain_mask[row] = mask;
+           // A row a host chain token made is no draft step: its estimate is
+           // the chain's, and it has no draft probability.
+           rows.q[row] = from_chain ? -1.0f : rows.next[parent][index];
+@@ -1782,9 +1814,10 @@ kernel void draft_select_tree(
+       // The row's children lie a step deeper, and none past a stop.
+       if (stop || position + 1 >= deepest)
+         continue;
+-      // A row on the chain's path has the chain's next token for a child.
+-      const bool chain_child = rows.on_chain[row] && position + 1 < chained;
+-      if (!from_chain && position + 1 < Positions)
++      // A row on branch 0's path has branch 0's next token for its reserved
++      // chain child; secondary branches continue via their own chain entries.
++      const bool chain_child = ((rows.chain_mask[row] & 1u) != 0) && position + 1 < chained;
++      if (!from_chain && position + 1 < Positions) {
+         tree_expand(lattice, entries, rows, params, lane, children, row,
+                     position + 1, index, score,
+                     chain_child ? chain[position + 1] : kNoChainToken,
+@@ -1792,10 +1825,21 @@ kernel void draft_select_tree(
+                                                   position + 1)
+                                 : 0.0f,
+                     simd_lane);
+-      else if (from_chain && position + 1 < chained && simd_lane == 0)
++        // Same-cycle depth-1 neural bridge: if this depth-1 neural row matches
++        // a pre-extracted SAM trigger token, hang its lookup continuation here.
++        if (position == 0 && simd_lane == 0) {
++          for (uint b = 1; b < SPLASH_TREE_LOOKUP_BRANCHES; ++b) {
++            if (branch_trig[b] != SPLASH_NO_TOKEN && token == branch_trig[b] && 1u < branch_len[b]) {
++              device const uint *cb = chain_base + ulong(b) * SPLASH_TREE_CHAIN_TOKENS;
++              device const float *rb = rates_base + ulong(b) * SPLASH_TREE_CHAIN_TOKENS * SPLASH_TREE_AGREEMENTS;
++              tree_push(entries, score * tree_chain_rate(lattice, cb, rb, 1u), tree_info(true, row, 1u, b));
++            }
++          }
++        }
++      } else if (from_chain && position + 1 < branch_len[branch] && simd_lane == 0)
+         tree_push(entries,
+-                  score * tree_chain_rate(lattice, chain, rates, position + 1),
+-                  tree_info(true, row, position + 1, 0));
++                  score * tree_chain_rate(lattice, active_chain, active_rates, position + 1),
++                  tree_info(true, row, position + 1, branch));
+       simdgroup_barrier(mem_flags::mem_threadgroup);
+     }
+     if (simd_lane == 0)
+diff --git a/runtime/model/LookupProposals.cpp b/runtime/model/LookupProposals.cpp
+index 8d9d1e2..6697ce4 100644
+--- a/runtime/model/LookupProposals.cpp
++++ b/runtime/model/LookupProposals.cpp
+@@ -31,12 +31,131 @@ void LookupIndex::append(std::span<const uint32_t> tokens) {
+ }
+ 
+ std::span<const uint32_t> LookupIndex::proposals(uint32_t count) const noexcept {
+-  if (!match_.length)
++  return proposals(match_, count);
++}
++
++std::span<const uint32_t> LookupIndex::proposals(Match occurrence, uint32_t count) const noexcept {
++  if (!occurrence.length)
++    return {};
++  const size_t begin = size_t{occurrence.end} + 1;
++  if (begin >= tokens_.size())
+     return {};
+-  const size_t begin = size_t{match_.end} + 1;
+   return std::span(tokens_).subspan(begin, std::min<size_t>(count, tokens_.size() - begin));
+ }
+ 
++void LookupIndex::recordRecent(State &state, uint32_t position) noexcept {
++  if (state.recent[0] == position)
++    return;
++  for (uint32_t i = kOccurrences - 1; i > 0; --i)
++    state.recent[i] = state.recent[i - 1];
++  state.recent[0] = position;
++}
++
++LookupIndex::MatchList LookupIndex::collectMatches(uint32_t startState, uint32_t maxLength,
++                                                   uint32_t exclusiveEnd) const noexcept {
++  MatchList out;
++  if (startState == kNone || maxLength < kMinimumMatch)
++    return out;
++  std::array<uint32_t, kOccurrences> seenFirst{};
++  uint32_t seenCount = 0;
++  uint32_t state = startState;
++  uint32_t curLen = maxLength;
++  while (state != kNone && curLen >= kMinimumMatch && out.count < kOccurrences) {
++    const uint32_t effLen = std::min(curLen, kLongestMatch);
++    for (const uint32_t occ : states_[state].recent) {
++      if (occ == kNone || occ >= exclusiveEnd)
++        continue;
++      const size_t nextPos = size_t{occ} + 1;
++      if (nextPos >= tokens_.size())
++        continue;
++      // Always accept the primary (stock) occurrence at slot 0; for secondary
++      // branches, deduplicate by first continuation token so every branch
++      // explores a distinct next token.
++      const uint32_t firstTok = tokens_[nextPos];
++      if (out.count > 0) {
++        bool dup = false;
++        for (uint32_t j = 0; j < seenCount; ++j)
++          if (seenFirst[j] == firstTok)
++            dup = true;
++        if (dup)
++          continue;
++      }
++      out.items[out.count++] = {effLen, occ};
++      seenFirst[seenCount++] = firstTok;
++      if (out.count == kOccurrences)
++        break;
++    }
++    state = states_[state].link;
++    if (state != kNone)
++      curLen = std::min(states_[state].length, kLongestMatch);
++  }
++  return out;
++}
++
++LookupIndex::MatchList LookupIndex::querySuffix(std::span<const uint32_t> extraTokens) const noexcept {
++  if (extraTokens.empty())
++    return matches_;
++  if (tokens_.empty())
++    return {};
++  uint32_t state = capped_;
++  uint32_t matchedLen = std::min(states_[state].length, kLongestMatch);
++  for (const uint32_t token : extraTokens) {
++    while (state != kNone && find(state, token) == kNone) {
++      state = states_[state].link;
++      if (state != kNone)
++        matchedLen = std::min(states_[state].length, kLongestMatch);
++    }
++    if (state == kNone) {
++      state = 0;
++      matchedLen = 0;
++    } else {
++      state = edges_[find(state, token)].to;
++      matchedLen = std::min(matchedLen + 1, kLongestMatch);
++      // If `state` holds strings longer than kLongestMatch, move to the link
++      // class that still covers `matchedLen` and has exact `recent` positions.
++      while (state != 0 && states_[state].link != kNone &&
++             states_[states_[state].link].length >= matchedLen) {
++        state = states_[state].link;
++      }
++    }
++  }
++  if (matchedLen < kMinimumMatch)
++    return {};
++  return collectMatches(state, matchedLen, static_cast<uint32_t>(tokens_.size()));
++}
++
++LookupIndex::BridgeList LookupIndex::bridgeMatches() const noexcept {
++  BridgeList out;
++  if (tokens_.size() < kMinimumMatch - 1)
++    return out;
++  const auto limitEnd = static_cast<uint32_t>(tokens_.size());
++  uint32_t state = capped_;
++  while (state != kNone && states_[state].length >= kMinimumMatch - 1 && out.count < kBridgeEntries) {
++    const uint32_t effLen = std::min(states_[state].length + 1, kLongestMatch);
++    for (uint32_t edge = states_[state].edges; edge != kNone && out.count < kBridgeEntries; edge = edges_[edge].next) {
++      const uint32_t trigger = edges_[edge].token;
++      bool seen = false;
++      for (uint32_t i = 0; i < out.count; ++i)
++        if (out.items[i].trigger == trigger)
++          seen = true;
++      if (seen)
++        continue;
++      uint32_t to = edges_[edge].to;
++      while (to != 0 && states_[to].link != kNone && states_[states_[to].link].length >= effLen)
++        to = states_[to].link;
++      // Pick the most recent occurrence with at least one continuation token.
++      for (const uint32_t occ : states_[to].recent) {
++        if (occ == kNone || occ >= limitEnd || size_t{occ} + 1 >= tokens_.size())
++          continue;
++        out.items[out.count++] = {trigger, effLen, occ};
++        break;
++      }
++    }
++    state = states_[state].link;
++  }
++  return out;
++}
++
+ uint32_t LookupIndex::find(uint32_t state, uint32_t token) const noexcept {
+   const uint64_t mask = slots_.size() - 1;
+   for (uint64_t slot = slotHash(state, token) & mask;; slot = (slot + 1) & mask) {
+@@ -76,7 +195,7 @@ void LookupIndex::extend(uint32_t token) {
+   const auto position = static_cast<uint32_t>(tokens_.size());
+   tokens_.push_back(token);
+   const auto current = static_cast<uint32_t>(states_.size());
+-  states_.push_back({states_[last_].length + 1, 0, kNone, position});
++  states_.push_back({states_[last_].length + 1, 0, kNone, {position, kNone, kNone, kNone}});
+   uint32_t state = last_;
+   for (; state != kNone && find(state, token) == kNone; state = states_[state].link)
+     connect(state, token, current);
+@@ -122,13 +241,17 @@ void LookupIndex::extend(uint32_t token) {
+   // yet: it is where their strings ended before.
+   const uint32_t repeated = states_[current].link;
+   const uint32_t length = states_[repeated].length;
++  const uint32_t matchState = length > kLongestMatch ? capped_ : repeated;
+   match_ = length < kMinimumMatch
+                ? Match{}
+-               : Match{std::min(length, kLongestMatch), states_[length > kLongestMatch ? capped_ : repeated].recent};
++               : Match{std::min(length, kLongestMatch), states_[matchState].recent[0]};
++  matches_ = length < kMinimumMatch
++                 ? MatchList{}
++                 : collectMatches(matchState, std::min(length, kLongestMatch), position);
+   // Every class that holds a suffix of kMinimumMatch to kLongestMatch tokens
+   // now ends here.
+   for (state = capped_; states_[state].length >= kMinimumMatch; state = states_[state].link)
+-    states_[state].recent = position;
++    recordRecent(states_[state], position);
+ }
+ 
+ uint32_t LookupAcceptance::lengthBucket(uint32_t length) {
+diff --git a/runtime/model/LookupProposals.hpp b/runtime/model/LookupProposals.hpp
+index 2615c21..6a797d0 100644
+--- a/runtime/model/LookupProposals.hpp
++++ b/runtime/model/LookupProposals.hpp
+@@ -37,6 +37,10 @@ public:
+   // otherwise make one state longer each token: 100K of one token append in
+   // under 10 ms.
+   static constexpr uint32_t kLongestMatch = 64;
++  // Maximum distinct earlier occurrences tracked per suffix state (newest-first).
++  static constexpr uint32_t kOccurrences = 4;
++  // Maximum distinct depth-1 neural bridge triggers pre-extracted from the SAM.
++  static constexpr uint32_t kBridgeEntries = 8;
+ 
+   struct Match final {
+     // From kMinimumMatch to kLongestMatch tokens; 0 when the latest tokens
+@@ -48,15 +52,54 @@ public:
+     bool operator==(const Match &) const = default;
+   };
+ 
++  struct BridgeMatch final {
++    // Hypothetical depth-1 token that completes the suffix match.
++    uint32_t trigger = 0;
++    // Total match length including `trigger` (kMinimumMatch..kLongestMatch).
++    uint32_t length = 0;
++    // Index of the earlier occurrence's `trigger` token; continuation starts at end + 1.
++    uint32_t end = 0;
++
++    bool operator==(const BridgeMatch &) const = default;
++  };
++
++  struct BridgeList final {
++    std::array<BridgeMatch, kBridgeEntries> items{};
++    uint32_t count = 0;
++
++    [[nodiscard]] std::span<const BridgeMatch> span() const noexcept { return std::span(items).first(count); }
++  };
++
++  struct MatchList final {
++    std::array<Match, kOccurrences> items{};
++    uint32_t count = 0;
++
++    [[nodiscard]] std::span<const Match> span() const noexcept { return std::span(items).first(count); }
++  };
++
+   LookupIndex();
+ 
+   void append(std::span<const uint32_t> tokens);
+   [[nodiscard]] std::span<const uint32_t> tokens() const noexcept { return tokens_; }
+   [[nodiscard]] Match match() const noexcept { return match_; }
++  // Up to kOccurrences distinct earlier occurrences (longest match first, then
++  // most recent, deduplicated by first continuation token). matches().items[0]
++  // equals match() whenever match().length > 0.
++  [[nodiscard]] MatchList matches() const noexcept { return matches_; }
+   // The lookup proposals after the latest token: up to `count` tokens that
+   // followed the match's occurrence, at most as far as the latest token.
+   // Empty without a match.
+   [[nodiscard]] std::span<const uint32_t> proposals(uint32_t count) const noexcept;
++  // The lookup proposals following a specific earlier occurrence.
++  [[nodiscard]] std::span<const uint32_t> proposals(Match occurrence, uint32_t count) const noexcept;
++  // Read-only speculative suffix query after hypothetical continuation tokens
++  // `extraTokens` (e.g. DFlash2 depth-1/depth-2 proposals) without mutating the
++  // automaton. Returns up to kOccurrences distinct earlier occurrences.
++  [[nodiscard]] MatchList querySuffix(std::span<const uint32_t> extraTokens) const noexcept;
++  // Pre-extracts up to kBridgeEntries depth-1 neural bridge triggers directly
++  // from outgoing SAM edges of states matching the current suffix (len >= 2).
++  // Zero allocation, non-mutating; intended for same-cycle GPU bridge matching.
++  [[nodiscard]] BridgeList bridgeMatches() const noexcept;
+ 
+ private:
+   static constexpr uint32_t kNone = UINT32_MAX;
+@@ -70,9 +113,10 @@ private:
+     uint32_t link = kNone;
+     // Its first transition (Edge::next chains the rest).
+     uint32_t edges = kNone;
+-    // Where its strings last ended. Exact while it holds a string of at most
+-    // kLongestMatch tokens, the only states a match reads it from.
+-    uint32_t recent = 0;
++    // Where its strings last ended (newest-first, kNone for empty slots). Exact
++    // while it holds a string of at most kLongestMatch tokens, the only states a
++    // match reads it from.
++    std::array<uint32_t, kOccurrences> recent{kNone, kNone, kNone, kNone};
+   };
+   struct Edge final {
+     uint32_t from = 0;
+@@ -81,6 +125,9 @@ private:
+     uint32_t next = kNone;
+   };
+ 
++  static void recordRecent(State &state, uint32_t position) noexcept;
++  [[nodiscard]] MatchList collectMatches(uint32_t startState, uint32_t maxLength,
++                                         uint32_t exclusiveEnd) const noexcept;
+   void extend(uint32_t token);
+   // The transition from `state` on `token`; kNone without one.
+   [[nodiscard]] uint32_t find(uint32_t state, uint32_t token) const noexcept;
+@@ -98,6 +145,7 @@ private:
+   uint32_t last_ = 0;
+   uint32_t capped_ = 0;
+   Match match_;
++  MatchList matches_;
+ };
+ 
+ // How a lookup token compares with the draft's candidates at its depth (the
+diff --git a/runtime/model/Runtime.cpp b/runtime/model/Runtime.cpp
+index 5a99731..89e31f3 100644
+--- a/runtime/model/Runtime.cpp
++++ b/runtime/model/Runtime.cpp
+@@ -461,6 +461,9 @@ struct Runtime::Impl {
+     uint32_t chain = 0;
+     bool forced = false;
+     std::vector<float> chances;
++    std::array<uint32_t, SPLASH_TREE_LOOKUP_BRANCHES - 1> extraChain{};
++    std::array<uint32_t, SPLASH_TREE_LOOKUP_BRANCHES - 1> branchTrigger{
++        SPLASH_NO_TOKEN, SPLASH_NO_TOKEN, SPLASH_NO_TOKEN};
+   };
+ 
+   struct DecodeLaneResult final {
+@@ -2219,7 +2222,7 @@ struct Runtime::Impl {
+       Request &entry = *entries[lane];
+       prepareDecodeLane(entry, items[lane], lane);
+       depths[lane] = kDecodeRows - 1;
+-      proposals[lane] = proposeChain(entry, lane, samplingPolicy(entry), depths[lane]);
++      proposals[lane] = proposeChain(entry, lane, samplingPolicy(entry), depths[lane], width);
+       positions[lane] = items[lane].logicalPosition;
+     }
+     for (const ops::StepRows &step : preparedSteps(width)) {
+@@ -2739,6 +2742,10 @@ struct Runtime::Impl {
+       // (ConstrainedDecodeTicket).
+       tree.children = proposals[lane].forced ? 0 : SPLASH_TREE_CHILDREN;
+       tree.chain = std::min(proposals[lane].chain, tree.depth);
++      for (uint32_t b = 0; b < SPLASH_TREE_LOOKUP_BRANCHES - 1; ++b) {
++        tree.extraChain[b] = proposals[lane].forced ? 0U : std::min(proposals[lane].extraChain[b], tree.depth);
++        tree.branchTrigger[b] = proposals[lane].forced ? SPLASH_NO_TOKEN : proposals[lane].branchTrigger[b];
++      }
+       entry.lookupChain.resize(std::min<size_t>(entry.lookupChain.size(), tree.chain));
+       // Its draft steps' estimates are its policy's acceptance model's, a
+       // sampled lane's learned from its verify rows' rejection sampling. A
+@@ -2770,7 +2777,7 @@ struct Runtime::Impl {
+         d(DecodeTensor::DraftTrees),      d(DecodeTensor::DraftTreeScores), d(DecodeTensor::DraftTreeSizes),
+         d(DecodeTensor::DraftTreeDraws),  d(DecodeTensor::DraftTreeNext),   d(DecodeTensor::DraftTreeCaps),
+         d(DecodeTensor::InputTokens),     d(DecodeTensor::TreeRows),        d(DecodeTensor::LaneLayout),
+-        d(DecodeTensor::VerifySources)};
++        d(DecodeTensor::VerifySources),   SPLASH_TREE_LOOKUP_BRANCHES};
+     draftModel.addSelection(graph, selection, draft);
+     ops::DraftSelector::addVerifyRows(graph, selection, step, floor);
+   }
+@@ -2781,11 +2788,12 @@ struct Runtime::Impl {
+   // end at the lane's first row is its proposals, a chain the verify selects
+   // whatever its logits. Its host chain is otherwise the tokens its grammar
+   // forces after its anchor, where it forces any, or its lookup chain.
+-  LaneProposals proposeChain(Request &entry, uint32_t lane, const ops::SamplingPolicy &policy, uint32_t depth) {
++  LaneProposals proposeChain(Request &entry, uint32_t lane, const ops::SamplingPolicy &policy, uint32_t depth,
++                             uint32_t batchWidth) {
+     entry.lookupChain.clear();
+     if (const uint32_t forced = policy.thinkingCutoff ? policy.thinkingCutoff->replacedProposals() : 0)
+       return proposeForcedChain(lane, policy.thinkingCutoff->end.first(forced), depth);
+-    return entry.grammarChain.empty() ? proposeLookup(entry, lane, depth)
++    return entry.grammarChain.empty() ? proposeLookup(entry, lane, depth, batchWidth)
+                                       : proposeForcedChain(lane, entry.grammarChain, depth);
+   }
+ 
+@@ -2821,30 +2829,95 @@ struct Runtime::Impl {
+   // agreement with the draft, by its policy's counts (LookupAcceptance), of
+   // which the selector takes its own; its chances the host's, which knows no
+   // agreement.
+-  LaneProposals proposeLookup(Request &entry, uint32_t lane, uint32_t depth) {
++  LaneProposals proposeLookup(Request &entry, uint32_t lane, uint32_t depth, uint32_t batchWidth) {
+     const LookupIndex &index = entry.lookup;
+     if (index.tokens().size() != entry.tokens.size() + 1 || index.tokens().back() != *entry.pendingToken)
+       throw std::logic_error("a lookup index does not hold its request's tokens");
+-    const std::span<const uint32_t> chain = index.proposals(std::min(depth, SPLASH_TREE_CHAIN_TOKENS));
+-    if (chain.empty())
+-      return {};
+-    const uint32_t length = index.match().length;
++    const uint32_t limit = std::min(depth, SPLASH_TREE_CHAIN_TOKENS);
++    const std::span<const uint32_t> chain = index.proposals(limit);
+     const bool samples = samplingEnabled(entry);
+     auto *tokens = contents<uint32_t>(decodeArena->get(lane, DecodeTensor::ChainTokens), "chain tokens");
+     auto *rates = contents<float>(decodeArena->get(lane, DecodeTensor::ChainRates), "chain rates");
+-    LaneProposals proposals{static_cast<uint32_t>(chain.size()), false, {}};
+-    float chance = 1.0F;
+-    for (uint32_t at = 0; at < chain.size(); ++at) {
+-      tokens[at] = chain[at];
+-      for (uint32_t agreement = 0; agreement < SPLASH_TREE_AGREEMENTS; ++agreement)
+-        rates[at * SPLASH_TREE_AGREEMENTS + agreement] =
+-            lookupAcceptance.rate(samples, length, at, static_cast<LookupAgreement>(agreement));
+-      chance *= lookupAcceptance.rate(samples, length, at, LookupAgreement::Unknown);
+-      proposals.chances.push_back(chance);
++    LaneProposals proposals{};
++    uint32_t nextBranch = 1;
++    uint32_t lookupMaxLanes = 2;
++    if (const char *env = std::getenv("SPLASH_LOOKUP_MAX_LANES"); env && *env) {
++      const int parsed = std::atoi(env);
++      if (parsed >= 1 && parsed <= static_cast<int>(kLaneCount))
++        lookupMaxLanes = static_cast<uint32_t>(parsed);
++    }
++    const bool multiLookupActive = batchWidth <= lookupMaxLanes;
++    if (!chain.empty()) {
++      const uint32_t length = index.match().length;
++      proposals.chain = static_cast<uint32_t>(chain.size());
++      float chance = 1.0F;
++      for (uint32_t at = 0; at < chain.size(); ++at) {
++        tokens[at] = chain[at];
++        for (uint32_t agreement = 0; agreement < SPLASH_TREE_AGREEMENTS; ++agreement)
++          rates[at * SPLASH_TREE_AGREEMENTS + agreement] =
++              lookupAcceptance.rate(samples, length, at, static_cast<LookupAgreement>(agreement));
++        chance *= lookupAcceptance.rate(samples, length, at, LookupAgreement::Unknown);
++        proposals.chances.push_back(chance);
++      }
++      // Optional multi-branch anchor-0 lookup (SPLASH_LOOKUP_BRANCHES=2..4,
++      // gated to batchWidth <= lookupMaxLanes, default 2).
++      uint32_t maxBranches = 1;
++      if (multiLookupActive) {
++        if (const char *env = std::getenv("SPLASH_LOOKUP_BRANCHES"); env && *env) {
++          const int parsed = std::atoi(env);
++          if (parsed > 1)
++            maxBranches = std::min<uint32_t>(static_cast<uint32_t>(parsed), SPLASH_TREE_LOOKUP_BRANCHES);
++        }
++      }
++      if (maxBranches > 1) {
++        const auto allMatches = index.matches();
++        for (uint32_t b = 1; b < std::min(allMatches.count, maxBranches); ++b) {
++          const auto &occ = allMatches.items[b];
++          const std::span<const uint32_t> bChain = index.proposals(occ, limit);
++          if (bChain.empty())
++            continue;
++          proposals.extraChain[nextBranch - 1] = static_cast<uint32_t>(bChain.size());
++          proposals.branchTrigger[nextBranch - 1] = SPLASH_NO_TOKEN;
++          uint32_t *bTokens = tokens + size_t{nextBranch} * SPLASH_TREE_CHAIN_TOKENS;
++          float *bRates = rates + size_t{nextBranch} * SPLASH_TREE_CHAIN_TOKENS * SPLASH_TREE_AGREEMENTS;
++          for (uint32_t at = 0; at < bChain.size(); ++at) {
++            bTokens[at] = bChain[at];
++            for (uint32_t agreement = 0; agreement < SPLASH_TREE_AGREEMENTS; ++agreement)
++              bRates[at * SPLASH_TREE_AGREEMENTS + agreement] =
++                  lookupAcceptance.rate(samples, occ.length, at, static_cast<LookupAgreement>(agreement));
++          }
++          ++nextBranch;
++        }
++      }
++      entry.lookupLength = length;
++      entry.lookupChain.assign(chain.begin(), chain.end());
++    }
++    // Optional same-cycle depth-1 neural-bridged lookup (SPLASH_LOOKUP_BRIDGE=1):
++    // fills any remaining branch slots with SAM outgoing-edge triggers so a depth-1
++    // neural token can immediately hang a 14-token lookup continuation on the GPU.
++    if (multiLookupActive && std::getenv("SPLASH_LOOKUP_BRIDGE") && std::atoi(std::getenv("SPLASH_LOOKUP_BRIDGE")) != 0 &&
++        limit >= 2) {
++      const auto bridges = index.bridgeMatches();
++      for (uint32_t i = 0; i < bridges.count && nextBranch < SPLASH_TREE_LOOKUP_BRANCHES; ++i) {
++        const auto &bm = bridges.items[i];
++        const std::span<const uint32_t> cont = index.proposals({bm.length, bm.end}, limit - 1);
++        if (cont.empty())
++          continue;
++        proposals.extraChain[nextBranch - 1] = 1U + static_cast<uint32_t>(cont.size());
++        proposals.branchTrigger[nextBranch - 1] = bm.trigger;
++        uint32_t *bTokens = tokens + size_t{nextBranch} * SPLASH_TREE_CHAIN_TOKENS;
++        float *bRates = rates + size_t{nextBranch} * SPLASH_TREE_CHAIN_TOKENS * SPLASH_TREE_AGREEMENTS;
++        bTokens[0] = bm.trigger;
++        std::fill_n(bRates, SPLASH_TREE_AGREEMENTS, 0.0F);
++        for (uint32_t at = 0; at < cont.size(); ++at) {
++          bTokens[1 + at] = cont[at];
++          for (uint32_t agreement = 0; agreement < SPLASH_TREE_AGREEMENTS; ++agreement)
++            bRates[(1 + at) * SPLASH_TREE_AGREEMENTS + agreement] =
++                lookupAcceptance.rate(samples, bm.length, at, static_cast<LookupAgreement>(agreement));
++        }
++        ++nextBranch;
++      }
+     }
+-    entry.lookupLength = length;
+-    // A copy: its index grows when the cycle's selections commit.
+-    entry.lookupChain.assign(chain.begin(), chain.end());
+     return proposals;
+   }
+ 
+@@ -4210,7 +4283,7 @@ Runtime::decodeAsync(const BatchPlan &plan,
+     const std::optional<ops::ThinkingCutoff> &cutoff = policy.thinkingCutoff;
+     const uint32_t left = impl_->verifyBudget ? remaining : kDecodeRows;
+     depths[lane] = std::min({left, kDecodeRows, cutoff && cutoff->row ? cutoff->row + 1 : kDecodeRows}) - 1;
+-    proposals[lane] = impl_->proposeChain(entry, lane, policy, depths[lane]);
++    proposals[lane] = impl_->proposeChain(entry, lane, policy, depths[lane], width);
+     curves[lane] = impl_->laneCurve(entry, proposals[lane], depths[lane]);
+     // The rows the lane holds: its anchor and its tree to its depth, or, for
+     // a forced chain, which grows no tree beside it, the chain.
+diff --git a/runtime/model/RuntimeArenas.cpp b/runtime/model/RuntimeArenas.cpp
+index 4b734e0..d3441f8 100644
+--- a/runtime/model/RuntimeArenas.cpp
++++ b/runtime/model/RuntimeArenas.cpp
+@@ -295,8 +295,9 @@ decodeTensorBytes(const RuntimeGeometry &geometry,
+   put(DecodeTensor::DraftTreeNext, bytesFor<float>(v * SPLASH_DRAFT_CANDIDATES));
+   put(DecodeTensor::DraftTreeCaps, bytesFor<float>(v));
+   put(DecodeTensor::DraftTreeSizes, sizeof(uint32_t));
+-  put(DecodeTensor::ChainTokens, bytesFor<uint32_t>(SPLASH_TREE_CHAIN_TOKENS));
+-  put(DecodeTensor::ChainRates, bytesFor<float>(uint64_t{SPLASH_TREE_CHAIN_TOKENS} * SPLASH_TREE_AGREEMENTS));
++  put(DecodeTensor::ChainTokens, bytesFor<uint32_t>(uint64_t{SPLASH_TREE_LOOKUP_BRANCHES} * SPLASH_TREE_CHAIN_TOKENS));
++  put(DecodeTensor::ChainRates,
++      bytesFor<float>(uint64_t{SPLASH_TREE_LOOKUP_BRANCHES} * SPLASH_TREE_CHAIN_TOKENS * SPLASH_TREE_AGREEMENTS));
+   put(DecodeTensor::PageTable,
+       bytesFor<SplashKvPage>(uint64_t{kMaximumPageTableEntries} * geometry.target.kvLayout.blockPages()));
+   if (geometry.target.kvLayout.indexDimension)
+diff --git a/runtime/model/StepCosts.cpp b/runtime/model/StepCosts.cpp
+index c735928..8da1170 100644
+--- a/runtime/model/StepCosts.cpp
++++ b/runtime/model/StepCosts.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <cstdlib>
+ #include <functional>
+ #include <iomanip>
+ #include <iterator>
+@@ -344,9 +345,31 @@ constexpr std::array<std::array<double, 4>, CostLine::kLanes> kSeed{{
+ 
+ } // namespace
+ 
+-CostLine::CostLine(std::span<const uint32_t> classes) : CostLine(everyLane(classes)) {}
++CostLine::RobustConfig CostLine::configFromEnv() noexcept {
++  RobustConfig cfg{};
++  if (const char *env = std::getenv("SPLASH_COSTLINE_ROBUST"); env && std::atoi(env) != 0)
++    cfg.enabled = true;
++  if (const char *env = std::getenv("SPLASH_COSTLINE_MAX_FLOOR"); env && *env) {
++    char *end = nullptr;
++    const double parsed = std::strtod(env, &end);
++    if (end != env && std::isfinite(parsed) && parsed >= 0.0 && parsed <= 1.0)
++      cfg.maxFloor = parsed;
++  }
++  if (const char *env = std::getenv("SPLASH_COSTLINE_WIDE_LOOKUP"); env && std::atoi(env) != 0)
++    cfg.wideLookup = true;
++  if (const char *env = std::getenv("SPLASH_COSTLINE_MAX_LANES"); env && *env) {
++    const int parsed = std::atoi(env);
++    if (parsed >= 1 && parsed <= static_cast<int>(kLanes))
++      cfg.maxLanes = static_cast<uint32_t>(parsed);
++  }
++  return cfg;
++}
+ 
+-CostLine::CostLine(std::span<const std::vector<uint32_t>, kLanes> classes) {
++CostLine::CostLine(std::span<const uint32_t> classes, RobustConfig robust)
++    : CostLine(everyLane(classes), robust) {}
++
++CostLine::CostLine(std::span<const std::vector<uint32_t>, kLanes> classes, RobustConfig robust)
++    : robust_(robust) {
+   requireClasses(classes);
+   std::ranges::copy(classes, classes_.begin());
+ }
+@@ -384,8 +407,9 @@ std::optional<std::pair<double, double>> CostLine::line(uint32_t lanes, bool con
+   const double covariance = cost.rowsTime / cost.weight - meanRows * meanTime;
+   // The seed's slope at the cycles' level, worth kPriorCycles cycles whose
+   // rows spread by a row a lane.
+-  const double priorSlope =
+-      seedSlope(lanes) * meanTime / seed(lanes, static_cast<uint32_t>(std::lround(meanRows)));
++  const uint32_t clampedMeanRows =
++      std::clamp<uint32_t>(static_cast<uint32_t>(std::lround(meanRows)), lanes, lanes * kBlockRows);
++  const double priorSlope = seedSlope(lanes) * meanTime / seed(lanes, clampedMeanRows);
+   const double priorSpread = double(lanes) * lanes;
+   const double slope = std::max(
+       (cost.weight * covariance + kPriorCycles * priorSpread * priorSlope) /
+@@ -396,20 +420,27 @@ std::optional<std::pair<double, double>> CostLine::line(uint32_t lanes, bool con
+ 
+ double CostLine::floor(uint32_t lanes, bool constrained) const {
+   const Cost &cost = table(lanes, constrained);
+-  if (cycles_[constrained ? 1 : 0][lanes - 1] % kExploreCycles == kExploreCycles - 1)
++  const uint64_t seen = cycles_[constrained ? 1 : 0][lanes - 1];
++  if (seen % kExploreCycles == kExploreCycles - 1)
++    return 0.0;
++  const bool robustActive = robust_.enabled && lanes <= robust_.maxLanes;
++  if (robustActive && (seen == 4 || seen == 12))
+     return 0.0;
+-  // Before a sample, the seed's slope at the rate of the one cycle whose
+-  // tokens need none: the anchors alone, a token a lane at the seed's cost of
+-  // a row a lane.
++  // Before a sample (or during cold-start warmup in robust mode), use the
++  // seed's slope at the anchors-alone rate so cold SSD streaming cannot spike
++  // the floor and starve speculation.
+   const auto fit = line(lanes, constrained);
+-  if (!fit)
+-    return seedSlope(lanes) * lanes / seed(lanes, lanes);
++  if (!fit || (robustActive && seen < robust_.warmupCycles)) {
++    const double seedFloor = seedSlope(lanes) * lanes / seed(lanes, lanes);
++    return robustActive ? std::min(seedFloor, robust_.maxFloor) : seedFloor;
++  }
+   // A cycle of no rows costs no less than nothing, so a row costs at most the
+   // cycles' time a row. A slope past that (after a stall, or a cold start at
+   // many rows) would put the floor over the cycles' tokens a row, and over 1
+   // where they retained every row, which leaves out a forced chain's rows,
+   // estimated 1, that the target is certain to accept.
+-  return std::min(fit->second, cost.time / cost.rows) * cost.tokens / cost.time;
++  const double raw = std::min(fit->second, cost.time / cost.rows) * cost.tokens / cost.time;
++  return robustActive ? std::min(raw, robust_.maxFloor) : raw;
+ }
+ 
+ StepCosts::Choice CostLine::choose(std::span<const std::span<const float>> chances, std::span<const uint32_t> holds,
+@@ -423,12 +454,29 @@ StepCosts::Choice CostLine::choose(std::span<const std::span<const float>> chanc
+   if (!(floor > 0.0F))
+     return choice;
+   // The lanes' anchors and their chances the floor passes, no more of a lane
+-  // than the block gives it, or a draft's block of rows in all where they
+-  // are fewer, and the last rows of the class that holds them.
++  // than the block gives it (or kWideCap=16 when SPLASH_COSTLINE_WIDE_LOOKUP=1
++  // and high-confidence lookup/bridged chains exceed 7 tokens), or a draft's
++  // block of rows in all where they are fewer, and the last rows of the class
++  // that holds them.
++  const bool wideActive = robust_.wideLookup && lanes <= robust_.maxLanes;
++  const uint32_t laneLimit = wideActive ? StepCosts::kWideCap : kBlockRows;
+   uint32_t passed = 0;
++  uint32_t maxLane = 1;
+   for (uint32_t lane = 0; lane < lanes; ++lane) {
+     const auto above = std::ranges::count_if(chances[lane], [&](float chance) { return chance >= floor; });
+-    passed += std::min({1 + static_cast<uint32_t>(above), holds[lane], kBlockRows});
++    const uint32_t laneRows = std::min({1 + static_cast<uint32_t>(above), holds[lane], laneLimit});
++    passed += laneRows;
++    maxLane = std::max(maxLane, laneRows);
++  }
++  if (wideActive && maxLane > kBlockRows) {
++    choice.step.laneCap = StepCosts::kWideCap;
++    uint32_t capTotal = 0;
++    for (const uint32_t held : holds)
++      capTotal += std::min(held, StepCosts::kWideCap);
++    choice.step.rows = std::min(passed, capTotal);
++    if (const auto next = std::ranges::upper_bound(classes_[lanes - 1], passed); next != classes_[lanes - 1].end())
++      choice.step.rows = std::min(capTotal, *next - 1);
++    return choice;
+   }
+   passed = std::max(passed, kBlockRows);
+   if (const auto next = std::ranges::upper_bound(classes_[lanes - 1], passed); next != classes_[lanes - 1].end())
+@@ -438,11 +486,18 @@ StepCosts::Choice CostLine::choose(std::span<const std::span<const float>> chanc
+ 
+ void CostLine::observe(uint32_t lanes, bool constrained, uint32_t rows, uint32_t tokens, double milliseconds) {
+   static_cast<void>(table(lanes, constrained));
+-  if (rows < lanes || rows > lanes * kBlockRows || tokens < lanes || tokens > rows || !std::isfinite(milliseconds) ||
++  const bool robustActive = robust_.enabled && lanes <= robust_.maxLanes;
++  const bool wideActive = robust_.wideLookup && lanes <= robust_.maxLanes;
++  const uint32_t maxLaneRows = wideActive ? StepCosts::kWideCap : kBlockRows;
++  if (rows < lanes || rows > lanes * maxLaneRows || tokens < lanes || tokens > rows || !std::isfinite(milliseconds) ||
+       milliseconds <= 0.0)
+     throw std::invalid_argument("invalid cost line cycle");
+   const size_t policy = constrained ? 1 : 0;
+-  ++cycles_[policy][lanes - 1];
++  const uint64_t cycleIndex = cycles_[policy][lanes - 1]++;
++  // In robust mode, ignore the initial cold-start streaming cycles in the OLS
++  // covariance so a cold expert store does not poison slope/floor for 31 cycles.
++  if (robustActive && cycleIndex < robust_.warmupCycles)
++    return;
+   Cost &cost = tables_[policy][lanes - 1];
+   // A cycle counts at most twice the larger of its line's price and the
+   // mean: the mean keeps the bound up where a stall tilted the line to next
+diff --git a/runtime/model/StepCosts.hpp b/runtime/model/StepCosts.hpp
+index 7c0a556..b2c0ef8 100644
+--- a/runtime/model/StepCosts.hpp
++++ b/runtime/model/StepCosts.hpp
+@@ -302,6 +302,9 @@ public:
+   // Every kExploreCycles-th cycle of a lane count verifies every row, which
+   // keeps the rows of the cost fit spread.
+   static constexpr uint32_t kExploreCycles = 32;
++  // Robust mode (opt-in via SPLASH_COSTLINE_ROBUST=1) guards against cold-start
++  // SSD streaming spikes poisoning the slope/floor for 31 cycles.
++  static constexpr double kDefaultMaxFloor = 0.35;
+   // Each cycle weighs kDecay times the next (about the last 33 cycles), as
+   // what a row costs follows the requests served.
+   static constexpr double kDecay = 0.97;
+@@ -309,15 +312,31 @@ public:
+   // cycles would pull it.
+   static constexpr double kPriorCycles = 5.0;
+ 
++  struct RobustConfig final {
++    bool enabled = false;
++    double maxFloor = kDefaultMaxFloor;
++    uint32_t warmupCycles = 2;
++    bool wideLookup = false;
++    // Only apply robust floor capping / wide lookup for lanes <= maxLanes
++    // (SPLASH_COSTLINE_MAX_LANES, default 2). Higher widths (K>=3) run stock
++    // CostLine behavior verbatim.
++    uint32_t maxLanes = 2;
++  };
++
++  // Reads SPLASH_COSTLINE_ROBUST (0/1) and SPLASH_COSTLINE_MAX_FLOOR (0..1).
++  [[nodiscard]] static RobustConfig configFromEnv() noexcept;
++
+   // Over `classes`, the fewest rows of each class of a decode step's kernels
+   // (ops::ExecutionPlans::decodeRowClasses), up to the store's round
+   // (ExpertStore::cycleRows), which bounds every step the line chooses
+   // (Runtime::Impl::chooseStep): at eight lanes of Qwen3.6-35B-A3B on a
+   // 10-core M4, a step past it, which loads its experts in two rounds, took
+   // 11.05 ms a token where steps within it took 8.15.
+-  explicit CostLine(std::span<const std::vector<uint32_t>, kLanes> classes);
++  explicit CostLine(std::span<const std::vector<uint32_t>, kLanes> classes,
++                    RobustConfig robust = configFromEnv());
+   // Every lane count over the same classes.
+-  explicit CostLine(std::span<const uint32_t> classes);
++  explicit CostLine(std::span<const uint32_t> classes,
++                    RobustConfig robust = configFromEnv());
+ 
+   // The shape of a cycle's cost by its rows (a cycle of every row costs 1),
+   // whose slope the line's shrinks toward.
+@@ -367,6 +386,7 @@ private:
+ 
+   // Each lane count's classes.
+   std::array<std::vector<uint32_t>, kLanes> classes_;
++  RobustConfig robust_{};
+   std::array<std::array<Cost, kLanes>, 2> tables_{};
+   std::array<std::array<uint64_t, kLanes>, 2> cycles_{};
+ };
+diff --git a/runtime/ops/DraftSelector.cpp b/runtime/ops/DraftSelector.cpp
+index cdb7701..8d99b6d 100644
+--- a/runtime/ops/DraftSelector.cpp
++++ b/runtime/ops/DraftSelector.cpp
+@@ -81,6 +81,7 @@ void DraftSelector::add(metal::CommandGraph &graph, const DraftSelectorBuffers &
+   tree.lanes = count;
+   tree.softcap = softcap;
+   std::ranges::copy(stopTokens_.ids, tree.stop_tokens);
++  bool multiBranch = false;
+   for (uint32_t lane = 0; lane < count; ++lane) {
+     const DraftTreeLane &l = lanes[lane];
+     // A tree's rows hold its anchor and every row's path below it, a verify
+@@ -88,6 +89,14 @@ void DraftSelector::add(metal::CommandGraph &graph, const DraftSelectorBuffers &
+     if (l.depth >= SPLASH_TARGET_VERIFY_ROWS || l.chain > SPLASH_TREE_CHAIN_TOKENS ||
+         l.children > SPLASH_TREE_CHILDREN)
+       throw std::invalid_argument("invalid draft tree lane");
++    for (uint32_t b = 0; b < SPLASH_TREE_LOOKUP_BRANCHES - 1; ++b) {
++      if (l.extraChain[b] > SPLASH_TREE_CHAIN_TOKENS)
++        throw std::invalid_argument("invalid draft tree lane");
++      if (l.extraChain[b] > 0)
++        multiBranch = true;
++      tree.extra_chain[lane][b] = l.extraChain[b];
++      tree.branch_trigger[lane][b] = l.branchTrigger[b];
++    }
+     if (!std::isfinite(l.calibration.slope) ||
+         !std::ranges::all_of(l.calibration.intercepts, [](float value) { return std::isfinite(value); }))
+       throw std::invalid_argument("invalid draft tree calibration");
+@@ -103,6 +112,11 @@ void DraftSelector::add(metal::CommandGraph &graph, const DraftSelectorBuffers &
+     tree.noise[lane][0] = static_cast<uint32_t>(l.noise);
+     tree.noise[lane][1] = static_cast<uint32_t>(l.noise >> 32);
+   }
++  if (buffers.chainStride != 1U && buffers.chainStride != SPLASH_TREE_LOOKUP_BRANCHES)
++    throw std::invalid_argument("invalid draft tree chain stride");
++  if (multiBranch && buffers.chainStride < SPLASH_TREE_LOOKUP_BRANCHES)
++    throw std::invalid_argument("multi-branch draft tree requires multi-branch chain buffers");
++  tree.chain_stride = buffers.chainStride;
+   // A lane's proposal positions take rows 1-7 of its eight query rows of the
+   // logits and the selector hidden rows; its tree takes a verify block's rows.
+   const DraftSelectorWorkspace workspace = DraftSelector::workspace(count * kPositions);
+@@ -117,10 +131,11 @@ void DraftSelector::add(metal::CommandGraph &graph, const DraftSelectorBuffers &
+   requireBytes(buffers.selectorHidden, queryRows * SPLASH_DRAFT_SELECTOR_RANK * 2, "draft selector hidden");
+   requireBytes(codebooks.predecessor, codebook, "draft predecessor codebook");
+   requireBytes(codebooks.successor, codebook, "draft successor codebook");
+-  requireBytes(buffers.chainTokens, uint64_t{count} * SPLASH_TREE_CHAIN_TOKENS * sizeof(uint32_t),
++  requireBytes(buffers.chainTokens,
++               uint64_t{count} * tree.chain_stride * SPLASH_TREE_CHAIN_TOKENS * sizeof(uint32_t),
+                "draft tree chain token");
+   requireBytes(buffers.chainRates,
+-               uint64_t{count} * SPLASH_TREE_CHAIN_TOKENS * SPLASH_TREE_AGREEMENTS * sizeof(float),
++               uint64_t{count} * tree.chain_stride * SPLASH_TREE_CHAIN_TOKENS * SPLASH_TREE_AGREEMENTS * sizeof(float),
+                "draft tree chain rate");
+   requireBytes(buffers.treeTokens, treeRows * sizeof(uint32_t), "draft tree token");
+   requireBytes(buffers.trees, treeRows * sizeof(TreeRow), "draft tree row");
+diff --git a/runtime/ops/DraftSelector.hpp b/runtime/ops/DraftSelector.hpp
+index c255be1..1cdd94e 100644
+--- a/runtime/ops/DraftSelector.hpp
++++ b/runtime/ops/DraftSelector.hpp
+@@ -62,6 +62,9 @@ struct DraftSelectorBuffers final {
+   metal::MetalBuffer treeRows;
+   metal::MetalBuffer laneRows;
+   metal::MetalBuffer verifySources;
++  // Chains allocated per lane in chainTokens/chainRates (1 for stock single-chain
++  // buffers, SPLASH_TREE_LOOKUP_BRANCHES for multi-branch lookup buffers).
++  uint32_t chainStride = 1;
+ };
+ 
+ // The estimate of a draft step of probability q at proposal position p:
+@@ -87,6 +90,9 @@ struct DraftTreeLane final {
+   DraftCalibration calibration{};
+   float temperature = 0.0F;
+   uint64_t noise = 0;
++  std::array<uint32_t, SPLASH_TREE_LOOKUP_BRANCHES - 1> extraChain{};
++  std::array<uint32_t, SPLASH_TREE_LOOKUP_BRANCHES - 1> branchTrigger{
++      SPLASH_NO_TOKEN, SPLASH_NO_TOKEN, SPLASH_NO_TOKEN};
+ };
+ 
+ // The tokens a draft proposes from, which its logits rows hold in order: the

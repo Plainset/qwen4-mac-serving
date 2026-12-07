@@ -1,0 +1,100 @@
+[
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:17:54.504935+00:00",
+  "free_pct": 21,
+  "swap_used_mib": 1864.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:17:54.625400+00:00",
+  "free_pct": 17,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:18:09.650295+00:00",
+  "free_pct": 21,
+  "swap_used_mib": 1864.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:18:09.759710+00:00",
+  "free_pct": 16,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:18:24.783658+00:00",
+  "free_pct": 20,
+  "swap_used_mib": 1864.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:18:25.023315+00:00",
+  "free_pct": 15,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:18:40.035078+00:00",
+  "free_pct": 20,
+  "swap_used_mib": 1864.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:18:40.140151+00:00",
+  "free_pct": 14,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:18:55.173672+00:00",
+  "free_pct": 18,
+  "swap_used_mib": 1864.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:18:55.277457+00:00",
+  "free_pct": 13,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:19:10.309122+00:00",
+  "free_pct": 17,
+  "swap_used_mib": 1864.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:19:10.429107+00:00",
+  "free_pct": 15,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ },
+ {
+  "host": "m4",
+  "at": "2026-12-07T14:19:25.446641+00:00",
+  "free_pct": 16,
+  "swap_used_mib": 1864.31,
+  "pressure_level": 1
+ },
+ {
+  "host": "m6",
+  "at": "2026-12-07T14:19:25.562142+00:00",
+  "free_pct": 13,
+  "swap_used_mib": 1288.44,
+  "pressure_level": 1
+ }
+]

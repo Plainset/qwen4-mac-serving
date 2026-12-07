@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 314" width="760" height="314" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="Effect of --decode-share on the slowest agent (tok/s, measured)">
+<rect width="760" height="314" fill="#ffffff"/>
+<text x="24" y="32" font-size="18" font-weight="600" fill="#191919">Effect of --decode-share on the slowest agent (tok/s, measured)</text>
+<text x="24" y="54" font-size="13" fill="#666666">Four-agent waves, 2K and 16K prompts, M4 Mac at 16G experts; bar = median, whisker below = range</text>
+<line x1="250.0" y1="70" x2="250.0" y2="270" stroke="#e6e6e6" stroke-width="1"/>
+<text x="250.0" y="286" font-size="11" fill="#666666" text-anchor="middle">0</text>
+<line x1="334.0" y1="70" x2="334.0" y2="270" stroke="#e6e6e6" stroke-width="1"/>
+<text x="334.0" y="286" font-size="11" fill="#666666" text-anchor="middle">20</text>
+<line x1="418.0" y1="70" x2="418.0" y2="270" stroke="#e6e6e6" stroke-width="1"/>
+<text x="418.0" y="286" font-size="11" fill="#666666" text-anchor="middle">40</text>
+<line x1="502.0" y1="70" x2="502.0" y2="270" stroke="#e6e6e6" stroke-width="1"/>
+<text x="502.0" y="286" font-size="11" fill="#666666" text-anchor="middle">60</text>
+<line x1="586.0" y1="70" x2="586.0" y2="270" stroke="#e6e6e6" stroke-width="1"/>
+<text x="586.0" y="286" font-size="11" fill="#666666" text-anchor="middle">80</text>
+<line x1="670.0" y1="70" x2="670.0" y2="270" stroke="#e6e6e6" stroke-width="1"/>
+<text x="670.0" y="286" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<text x="238" y="98.0" font-size="13" fill="#191919" text-anchor="end">0.5 (upstream default)</text>
+<path d="M250,78 H410.6 Q414.6,78 414.6,82 V104 Q414.6,108 410.6,108 H250 Z" fill="#9c9c9c"><title>0.5 (upstream default): 39.2 tok/s</title></path>
+<line x1="405.8" y1="117" x2="449.5" y2="117" stroke="#191919" stroke-width="1.5" opacity=".55"/>
+<line x1="405.8" y1="113" x2="405.8" y2="121" stroke="#191919" stroke-width="1.5" opacity=".55"/><line x1="449.5" y1="113" x2="449.5" y2="121" stroke="#191919" stroke-width="1.5" opacity=".55"/>
+<text x="404.6" y="98.0" font-size="13" font-weight="600" fill="#ffffff" text-anchor="end">39.2</text>
+<text x="238" y="158.0" font-size="13" fill="#191919" text-anchor="end">2</text>
+<path d="M250,138 H519.0 Q523.0,138 523.0,142 V164 Q523.0,168 519.0,168 H250 Z" fill="#257de0"><title>2: 65.0 tok/s</title></path>
+<line x1="474.3" y1="177" x2="554.5" y2="177" stroke="#191919" stroke-width="1.5" opacity=".55"/>
+<line x1="474.3" y1="173" x2="474.3" y2="181" stroke="#191919" stroke-width="1.5" opacity=".55"/><line x1="554.5" y1="173" x2="554.5" y2="181" stroke="#191919" stroke-width="1.5" opacity=".55"/>
+<text x="513.0" y="158.0" font-size="13" font-weight="600" fill="#ffffff" text-anchor="end">65.0</text>
+<text x="238" y="218.0" font-size="13" fill="#191919" text-anchor="end">4 (released)</text>
+<path d="M250,198 H556.8 Q560.8,198 560.8,202 V224 Q560.8,228 556.8,228 H250 Z" fill="#257de0"><title>4 (released): 74.0 tok/s</title></path>
+<line x1="499.9" y1="237" x2="589.8" y2="237" stroke="#191919" stroke-width="1.5" opacity=".55"/>
+<line x1="499.9" y1="233" x2="499.9" y2="241" stroke="#191919" stroke-width="1.5" opacity=".55"/><line x1="589.8" y1="233" x2="589.8" y2="241" stroke="#191919" stroke-width="1.5" opacity=".55"/>
+<text x="550.8" y="218.0" font-size="13" font-weight="600" fill="#ffffff" text-anchor="end">74.0</text>
+<text x="24" y="306" font-size="11" fill="#666666">4 waves of 4 lanes per arm.</text></svg>
