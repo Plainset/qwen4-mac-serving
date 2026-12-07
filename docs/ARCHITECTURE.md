@@ -2,7 +2,7 @@
 
 ```
  agent clients (OpenCode, any OpenAI-compatible client)
-            │  http://<router>:18197/v1   (Bearer key)
+            │  http://<router>:18197/v1   (Bearer key, checked by Splash; the router only forwards it)
             ▼
  ┌──────────────────────────────┐
  │ router  (serve/serve_router) │  applies the request profile, then routes

@@ -55,6 +55,10 @@ These changes extend existing upstream Splash code; they are not new D-MTP files
 | `runtime/model/RuntimeArenas.cpp` | Storage for multiple branch chains. |
 | `runtime/model/Runtime.cpp` | Shared lookup branch/bridge construction and lane limits. |
 
+## Licence and notices
+
+The patch files modify Apache-2.0 Splash source. As Apache-2.0 section 4 requires, each patch file starts with a notice that it changes Splash files, and the diff lists every changed file. The modifications, including the new files listed above, are licensed under Apache-2.0. Splash ships no NOTICE file, so there is no upstream NOTICE text to carry forward. None of the patched files are covered by Splash's `THIRD_PARTY_NOTICES` (the ggml-derived quantisation tables and kernels, and the MIT-licensed scoring dialect). Keep Splash's own `LICENSE` and `THIRD_PARTY_NOTICES` in any tree you patch. The header is plain text before the first `diff --git` line, so `git apply` and `patch -p1` ignore it.
+
 ## Apply
 
 Start from a clean upstream checkout at the exact base, with this package's combined patch copied into the checkout:

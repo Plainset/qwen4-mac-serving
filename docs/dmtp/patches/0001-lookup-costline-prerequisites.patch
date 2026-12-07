@@ -1,3 +1,12 @@
+D-MTP patch for Splash (https://github.com/incoai/splash), against commit
+26e237fdc067d1f0622bba42a063835ef9656b2f. Splash is licensed under Apache-2.0.
+
+This file contains modifications to Splash source files, made by the
+qwen4-mac-serving contributors in 2026. Every changed file is listed in the
+diff below. The modifications are licensed under Apache-2.0
+(http://www.apache.org/licenses/LICENSE-2.0) and are provided "AS IS",
+without warranties or conditions of any kind. See docs/dmtp/PATCH.md.
+
 diff --git a/runtime/metal/abi/Sampling.h b/runtime/metal/abi/Sampling.h
 index 46faa10..585214c 100644
 --- a/runtime/metal/abi/Sampling.h

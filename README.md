@@ -32,6 +32,7 @@ All 15 concurrency runs, including failed and experimental ones, are listed in [
 | What | Result |
 | --- | --- |
 | Single agent, engine level, one M6 Mac (Splash + DFlash2), 2K–128K context | 85–156 tok/s depending on workload; prefill ~1,400–1,750 tok/s ([table](docs/BENCHMARKS.md#2-single-agent-speed-upstream-splash--dflash2)) |
+| Single agent at a **populated 256K context**, engine level, earlier qualification run (`--verify-rows auto`; the final config was qualified to 128K) | codegen **134.2 tok/s**, agentic 117.5, reasoning 97.6, tool calls 88.9; 24.5 GiB peak footprint, no swapouts; about 200 s to prefill a new 256K prompt ([details](docs/BENCHMARKS.md#earlier-256k-engine-measurement-measured-not-the-final-configuration)) |
 | Our build vs latest upstream Splash, same session, identical flags (19 cells) | −0.6% to +0.7%: single-agent speed is upstream's, not ours |
 | Prompt cache, production server: repeated 64K prompt | time to first token 44–45 s cold → under 0.1 s warm |
 | SWE-Bench Pro V2, **predetermined 12-task subset** (not an official score), Qwen4 vs Claude Opus 4.8 | Qwen4 **9/12**, Opus 4.8 10/12 (baseline profile) |
@@ -45,7 +46,7 @@ You need an Apple Silicon Mac with at least 32 GB of unified memory and macOS 27
 # 1. Install Splash 1.7.7 (upstream instructions), pinned to the tested commit
 #    26e237fdc067d1f0622bba42a063835ef9656b2f. See docs/INSTALL.md.
 # 2. Download the Qwen4-35B-A3B oQ4e model through Splash (docs/INSTALL.md).
-git clone <this-repo> && cd qwen4-mac-serving
+git clone https://github.com/Plainset/qwen4-mac-serving.git && cd qwen4-mac-serving
 mkdir -p ~/.config/qwen4-3plus1
 cat > ~/.config/qwen4-3plus1/env <<'EOF'
 SPLASH_HOME=$HOME/splash

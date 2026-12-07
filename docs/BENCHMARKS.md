@@ -55,7 +55,20 @@ One agent on the M6 Mac, engine level (Splash's decode profiler, no HTTP), relea
 
 - **Against the latest upstream** (Splash `fff7d4e0`, 15 commits newer, built clean, same session, identical flags, 19 cells): −0.6% to +0.7%, median 0.0%. Data: [`results/single-agent/upstream-comparison.csv`](../results/single-agent/upstream-comparison.csv).
 - **End to end through the production server** (one request at a time, temperature 0): time to first token 1.5–1.8 s at 2K, 10.3–10.7 s at 16K, 21.5–22.0 s at 32K and 44–45.5 s at 64K for a new prompt; 0.04–0.17 s for the same prompt again (99–100% prefix-cache hit).
-- 256K was not measured, and the production server is capped at 128K context including output. One trial per cell. Data: [`results/single-agent/single-agent-performance.csv`](../results/single-agent/single-agent-performance.csv).
+- The final configuration was qualified up to 128K; its 256K cells were not run (the single-agent queue was stopped when the work moved to concurrency). The production server is capped at 128K context including output (`--max-context 131072`). One trial per cell. Data: [`results/single-agent/single-agent-performance.csv`](../results/single-agent/single-agent-performance.csv), `measurement_set=final`.
+
+### Earlier 256K engine measurement (measured, not the final configuration)
+
+An earlier qualification run on the same M6 Mac, the same Splash binary (`26e237fd`), model, drafter and prompts did measure 256K. It differs from the table above in one setting: Splash's default `--verify-rows auto` instead of `all`. It is an engine-level measurement (Splash's decode profiler, one lane, 24 decode cycles at 128K and 256K), not a production-server measurement: the production server does not accept 256K prompts.
+
+| Workload | 128K, earlier run | **256K, earlier run** | 128K, final config (above) |
+| --- | ---: | ---: | ---: |
+| codegen | 138.7 | **134.2** | 124.7 |
+| agentic | 121.5 | **117.5** | 128.4 |
+| reasoning | 115.5 | **97.6** | 118.8 |
+| toolcall | 94.3 | **88.9** | 95.4 |
+
+At 256K: prefill 1,288–1,322 tok/s (198–204 s to first token for a new 256K prompt), peak process footprint 24.4–24.5 GiB, and no swapouts during any of the four rows. Rows `measurement_set=earlier-verify-auto` in the same CSV. Because the verify setting differs, read the two columns as separate measurements, not as a like-for-like trend.
 
 ## 3. Agent-feel A/B (request profile)
 
@@ -89,6 +102,13 @@ Grading ran in the official SWE-Bench Pro containers on an x86_64 Docker host. T
 | Qwen4, **agent-tuned profile** (final config) | not yet run | | | | |
 
 Paired outcomes, baseline: both pass 9, Opus only 1 (ansible, where Qwen hit the context limit and still failed under a larger ceiling), Qwen only 0, both fail 2.
+
+**Harness failures and scoring policy.**
+- Each trial ends in one of four classes: `none` (resolved), `model_failure`, `budget_exhausted` or `harness_failure`. Only the first three are verdicts. A `harness_failure` means the infrastructure failed (the model API call still failed after the driver's transport retries, or grading could not produce a result). It is never scored as a pass or a fail.
+- A task with a harness failure is run again from the start (`--resume`), until it gets a verdict. The scoreboard uses each task's single graded attempt. There is no best-of-n: an attempt that reached a verdict is final, whether pass or fail.
+- Transport retries inside one trial are infrastructure policy, not part of the protocol fingerprint. Retryable responses are HTTP 408, 409, 429 and 5xx, plus mid-stream errors. The first pass allowed 3 attempts per call; retry passes allow 6, with 5–80 s backoff.
+- **Two harness failures occurred, both in the Opus arm, both on the ansible task.** Each ended with "model API request failed" after the transport retries (3 and 6 attempts). The cause was the API proxy used for the Opus arm: it cut non-streaming calls at 120 s, and long adaptive-thinking turns on ansible ran longer. The driver was changed to stream the same request and reassemble the identical message object. The third attempt completed, was graded, and resolved the task. The Qwen arm had no harness failures. Both are counted in the scoreboard's "harness failure attempts" column.
+- One Opus verdict (NodeBB `00c7…`) was regraded after a grading-side fix: Redis runtime files written by the task image had been swept into the patch and blocked `git apply`. The regrade excluded those files. The verdict stayed `model_failure` (patch applied; 1 of 2 required tests passed).
 
 Per-task details: [`results/swebench-pro-v2-subset/baseline-matched-v2.1/scoreboard.md`](../results/swebench-pro-v2-subset/baseline-matched-v2.1/scoreboard.md). The Opus 4.8 arm is reused for the agent-tuned comparison: the model, tasks, protocol and grading are unchanged, and only the Qwen serving profile differs.
 
