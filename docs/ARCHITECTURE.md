@@ -16,7 +16,9 @@
   (tested: M6, 32GB) (tested: M4, 32GB)
 ```
 
-Both Macs serve the **same full model** (Qwen4-35B-A3B oQ4e, identical settings), so a request gives the same quality wherever it lands. Routing changes speed, not quality.
+Both Macs serve the **same full model** (Qwen4-35B-A3B oQ4e weights and the same model settings; the hosts differ in context window and scheduling settings such as `--decode-share`). Routing is meant to change speed, not model quality.
+
+**Identical weights do not guarantee identical outputs across machines.** The M6 and M4 have different GPUs and ran different macOS versions in testing (27.0 and 27.2.1), so Metal kernels can schedule and reduce floating-point work in a different order. Small numeric differences can change which token wins a close call, and from that point the two generations diverge, even with the same prompt, the same sampling settings and `--verify-rows all`. Determinism (see [CONFIGURATION.md](CONFIGURATION.md)) applies to repeated runs on one machine with the same build. We did not test whether outputs match byte for byte across the two machines. Do not rely on a request producing the same text on both hosts. Session affinity keeps a conversation on one host for KV-cache reuse, but failover or overflow can still move a request to the other host.
 
 ## Router policy ([serve/router/m4_m6_router.py](../serve/router/m4_m6_router.py))
 

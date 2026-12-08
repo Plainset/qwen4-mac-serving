@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2: final pre-publication checks
+
+- ARCHITECTURE: identical weights do not guarantee identical outputs across machines; repeatability applies per machine and build.
+
 ## 0.1.1: pre-publication review
 
 - BENCHMARKS and README: added the measured earlier 256K engine results (`--verify-rows auto`), kept separate from the final configuration's 128K qualification.
